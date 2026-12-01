@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -72,8 +73,8 @@ func Test_day{{ $.PaddedDay }}p{{ $part }}(t *testing.T) {
 func main() {
 	now := time.Now()
 	year, day := decimal(now.Year()), decimal(now.Day())
-	flag.TextVar(&year, "year", year, "which year")
-	flag.TextVar(&day, "day", day, "which day")
+	flag.TextVar(&year, "year", year, "which `YEAR`")
+	flag.TextVar(&day, "day", day, "which `DAY`")
 	flag.Parse()
 
 	if err := run(puzzle{Year: int(year), Day: int(day)}); err != nil {
@@ -114,10 +115,6 @@ func run(p puzzle) (err error) {
 		return fmt.Errorf("day %d: %d has days 1 to %d", p.Day, p.Year, last)
 	}
 
-	if _, err := os.Stat("go.mod"); err != nil {
-		return fmt.Errorf("run from the module root: %w", err)
-	}
-
 	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
 	base := filepath.Join(dir, "day"+p.PaddedDay())
 
@@ -142,10 +139,10 @@ func run(p puzzle) (err error) {
 		files[i].src = src
 	}
 
-	_, statErr := os.Stat(dir)
-	createdDir := errors.Is(statErr, os.ErrNotExist)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create directory: %w", err)
+	mkdirErr := os.Mkdir(dir, 0o755)
+	createdDir := mkdirErr == nil
+	if mkdirErr != nil && !errors.Is(mkdirErr, fs.ErrExist) {
+		return fmt.Errorf("create %s (run from the repository root): %w", dir, mkdirErr)
 	}
 
 	var created []string
