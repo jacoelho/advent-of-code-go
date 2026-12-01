@@ -32,13 +32,13 @@ staticcheck: $(GOBIN)/staticcheck
 .PHONY: tmpl-%
 tmpl-%:
 	@year=$(shell echo $* | cut -d- -f1); \
-	day=$(shell echo $* | cut -d- -f2); \
+	day=$(shell echo $* | cut -d- -f2 | sed 's/^0*//'); \
 	go run ./cmd/template/template.go -year $$year -day $$day
 
 .PHONY: input-fetch-%
 input-fetch-%:
 	@year=$(shell echo $* | cut -d- -f1); \
-	day=$(shell echo $* | cut -d- -f2); \
+	day=$(shell echo $* | cut -d- -f2 | sed 's/^0*//'); \
 	go run ./cmd/input-fetch/main.go -year $$year -day $$day
 
 test-timings-runner: cmd/test-timings/main.go

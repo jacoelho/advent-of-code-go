@@ -3,36 +3,45 @@
 //
 // Usage:
 //
-//	template [-year YEAR] [-day DD]
+//	template [-year YEAR] [-day DAY]
 //
 // Year and day default to today's date.
 package main
 
 import (
-	"errors"
+	"bytes"
 	"flag"
+	"fmt"
+	"go/format"
 	"os"
 	"path/filepath"
+	"strconv"
 	"text/template"
 	"time"
 )
 
-type config struct {
-	Year string
-	Day  string
+type puzzle struct {
+	Year int
+	Day  int
+}
+
+func (p puzzle) PaddedDay() string {
+	return fmt.Sprintf("%02d", p.Day)
+}
+
+func (puzzle) Parts() []string {
+	return []string{"01", "02"}
 }
 
 var dayTmpl = template.Must(template.New("day").Parse(`package aoc{{ .Year }}
 
 import "io"
 
-func day{{ .Day }}p01(r io.Reader) (string, error) {
+{{ range $part := .Parts }}
+func day{{ $.PaddedDay }}p{{ $part }}(r io.Reader) (string, error) {
 	return "", nil
 }
-
-func day{{ .Day }}p02(r io.Reader) (string, error) {
-	return "", nil
-}`))
+{{ end }}`))
 
 var testTmpl = template.Must(template.New("test").Parse(`package aoc{{ .Year }}
 
@@ -42,70 +51,82 @@ import (
 
 	"github.com/jacoelho/advent-of-code-go/internal/aoc"
 )
-
-func Test_day{{ .Day }}p01(t *testing.T) {
+{{ range $part := .Parts }}
+func Test_day{{ $.PaddedDay }}p{{ $part }}(t *testing.T) {
 	t.Skip("not implemented")
 	tests := []aoc.TestInput{
 		{
 			Input: strings.NewReader(` + "``" + `),
-			Want: "",
+			Want:  "",
 		},
 		{
-			Input: aoc.FileInput(t, {{ .Year }}, {{ .Day }}),
+			Input: aoc.FileInput(t, {{ $.Year }}, {{ $.Day }}),
 			Want:  "",
 		},
 	}
-	aoc.AOCTest(t, day{{ .Day }}p01, tests)
+	aoc.AOCTest(t, day{{ $.PaddedDay }}p{{ $part }}, tests)
 }
-
-func Test_day{{ .Day }}p02(t *testing.T) {
-	t.Skip("not implemented")
-	tests := []aoc.TestInput{
-		{
-			Input: strings.NewReader(` + "``" + `),
-			Want: "",
-		},
-		{
-			Input: aoc.FileInput(t, {{ .Year }}, {{ .Day }}),
-			Want:  "",
-		},
-	}
-	aoc.AOCTest(t, day{{ .Day }}p02, tests)
-}`))
+{{ end }}`))
 
 func main() {
-	var c config
-	flag.StringVar(&c.Year, "year", time.Now().Format("2006"), "which year")
-	flag.StringVar(&c.Day, "day", time.Now().Format("02"), "which day")
+	now := time.Now()
+	year, day := decimal(now.Year()), decimal(now.Day())
+	flag.TextVar(&year, "year", year, "which `YEAR`")
+	flag.TextVar(&day, "day", day, "which `DAY`")
 	flag.Parse()
 
-	baseFile := filepath.Join("internal", "aoc"+c.Year, "day"+c.Day)
-	dayFile := baseFile + ".go"
-	testFile := baseFile + "_test.go"
+	if err := run(puzzle{Year: int(year), Day: int(day)}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
 
-	for _, f := range []string{dayFile, testFile} {
-		if _, err := os.Stat(f); err == nil || !errors.Is(err, os.ErrNotExist) {
-			panic("file already exists " + f)
+// decimal is an int flag value parsed in base 10, unlike flag.IntVar, which
+// reads a zero-padded day such as 08 as octal.
+type decimal int
+
+func (d decimal) MarshalText() ([]byte, error) {
+	return strconv.AppendInt(nil, int64(d), 10), nil
+}
+
+func (d *decimal) UnmarshalText(text []byte) error {
+	v, err := strconv.Atoi(string(text))
+	if err != nil {
+		return err
+	}
+	*d = decimal(v)
+	return nil
+}
+
+func run(p puzzle) error {
+	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	base := filepath.Join(dir, "day"+p.PaddedDay())
+	for path, tmpl := range map[string]*template.Template{
+		base + ".go":      dayTmpl,
+		base + "_test.go": testTmpl,
+	} {
+		var buf bytes.Buffer
+		if err := tmpl.Execute(&buf, p); err != nil {
+			return err
+		}
+		src, err := format.Source(buf.Bytes())
+		if err != nil {
+			return err
+		}
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			return err
+		}
+		_, err = f.Write(src)
+		if closeErr := f.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return err
 		}
 	}
-
-	f, err := os.OpenFile(baseFile+".go", os.O_RDWR|os.O_CREATE, 0600)
-	if err != nil {
-		panic(err)
-	}
-	defer f.Close()
-
-	if err := dayTmpl.Execute(f, c); err != nil {
-		panic(err)
-	}
-
-	tst, err := os.OpenFile(baseFile+"_test.go", os.O_RDWR|os.O_CREATE, 0600)
-	if err != nil {
-		panic(err)
-	}
-	defer tst.Close()
-
-	if err := testTmpl.Execute(tst, c); err != nil {
-		panic(err)
-	}
+	return nil
 }
