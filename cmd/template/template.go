@@ -10,11 +10,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"go/format"
 	"os"
 	"path/filepath"
+	"strconv"
 	"text/template"
 	"time"
 )
@@ -72,9 +74,9 @@ func Test_day{{ $.PaddedDay }}p{{ $part }}(t *testing.T) {
 
 func main() {
 	now := time.Now()
-	var p puzzle
-	flag.IntVar(&p.Year, "year", now.Year(), "which year")
-	flag.IntVar(&p.Day, "day", now.Day(), "which day")
+	p := puzzle{Year: now.Year(), Day: now.Day()}
+	flag.Func("year", "which year (default today's)", decimalFlag(&p.Year))
+	flag.Func("day", "which day (default today's)", decimalFlag(&p.Day))
 	flag.Parse()
 
 	if err := run(p); err != nil {
@@ -83,12 +85,32 @@ func main() {
 	}
 }
 
-func run(p puzzle) error {
+// decimalFlag parses base 10, unlike flag.IntVar, which reads a zero-padded
+// day such as 08 as octal.
+func decimalFlag(dst *int) func(string) error {
+	return func(s string) error {
+		v, err := strconv.Atoi(s)
+		if err != nil {
+			return err
+		}
+		*dst = v
+		return nil
+	}
+}
+
+func lastDay(year int) int {
+	if year >= 2025 {
+		return 12
+	}
+	return 25
+}
+
+func run(p puzzle) (err error) {
 	if p.Year < 2015 {
 		return fmt.Errorf("year %d: Advent of Code starts in 2015", p.Year)
 	}
-	if p.Day < 1 || p.Day > 25 {
-		return fmt.Errorf("day %d: must be between 1 and 25", p.Day)
+	if last := lastDay(p.Year); p.Day < 1 || p.Day > last {
+		return fmt.Errorf("day %d: %d has days 1 to %d", p.Day, p.Year, last)
 	}
 
 	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
@@ -115,35 +137,31 @@ func run(p puzzle) error {
 		files[i].src = src
 	}
 
-	for _, f := range files {
-		if _, err := os.Stat(f.path); err == nil {
-			return fmt.Errorf("file already exists: %s", f.path)
-		}
-	}
-
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
 
-	for _, f := range files {
-		if err := writeNew(f.path, f.src); err != nil {
-			return err
+	var created []string
+	defer func() {
+		if err != nil {
+			for _, path := range created {
+				err = errors.Join(err, os.Remove(path))
+			}
 		}
-	}
-	return nil
-}
-
-func writeNew(path string, content []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", path, err)
-	}
-	if _, err := f.Write(content); err != nil {
-		f.Close()
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("close %s: %w", path, err)
+	}()
+	for _, f := range files {
+		out, err := os.OpenFile(f.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			return fmt.Errorf("create %s: %w", f.path, err)
+		}
+		created = append(created, f.path)
+		_, err = out.Write(f.src)
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return fmt.Errorf("write %s: %w", f.path, err)
+		}
 	}
 	return nil
 }

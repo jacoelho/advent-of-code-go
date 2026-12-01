@@ -1,6 +1,6 @@
 # Advent of Code in Go
 
-Solutions for 2015–2025, using Go 1.27 or later.
+Solutions for 2015–2026, using Go 1.27 or later.
 
 ## Development
 

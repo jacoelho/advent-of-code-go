@@ -21,7 +21,10 @@ type idCount struct {
 func countIDs(r io.Reader) (map[int64]int, error) {
 	s := scanner.NewScanner(r, convert.ScanNumber[int64])
 	counts := xiter.Frequencies(s.Values())
-	return counts, s.Err()
+	if err := s.Err(); err != nil {
+		return nil, fmt.Errorf("read IDs: %w", err)
+	}
+	return counts, nil
 }
 
 func mostCommon(a, b int) int {
