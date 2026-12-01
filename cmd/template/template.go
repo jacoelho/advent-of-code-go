@@ -10,11 +10,9 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"flag"
 	"fmt"
 	"go/format"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -100,75 +98,34 @@ func (d *decimal) UnmarshalText(text []byte) error {
 	return nil
 }
 
-func lastDay(year int) int {
-	if year >= 2025 {
-		return 12
-	}
-	return 25
-}
-
-func run(p puzzle) (err error) {
-	if p.Year < 2015 {
-		return fmt.Errorf("year %d: Advent of Code starts in 2015", p.Year)
-	}
-	if last := lastDay(p.Year); p.Day < 1 || p.Day > last {
-		return fmt.Errorf("day %d: %d has days 1 to %d", p.Day, p.Year, last)
-	}
-
+func run(p puzzle) error {
 	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
-	base := filepath.Join(dir, "day"+p.PaddedDay())
-
-	files := []struct {
-		path string
-		tmpl *template.Template
-		src  []byte
-	}{
-		{path: base + ".go", tmpl: dayTmpl},
-		{path: base + "_test.go", tmpl: testTmpl},
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
 	}
-
-	for i, f := range files {
+	base := filepath.Join(dir, "day"+p.PaddedDay())
+	for path, tmpl := range map[string]*template.Template{
+		base + ".go":      dayTmpl,
+		base + "_test.go": testTmpl,
+	} {
 		var buf bytes.Buffer
-		if err := f.tmpl.Execute(&buf, p); err != nil {
-			return fmt.Errorf("render %s: %w", f.path, err)
+		if err := tmpl.Execute(&buf, p); err != nil {
+			return err
 		}
 		src, err := format.Source(buf.Bytes())
 		if err != nil {
-			return fmt.Errorf("format %s: %w", f.path, err)
+			return err
 		}
-		files[i].src = src
-	}
-
-	mkdirErr := os.Mkdir(dir, 0o755)
-	createdDir := mkdirErr == nil
-	if mkdirErr != nil && !errors.Is(mkdirErr, fs.ErrExist) {
-		return fmt.Errorf("create %s (run from the repository root): %w", dir, mkdirErr)
-	}
-
-	var created []string
-	defer func() {
-		if err == nil {
-			return
-		}
-		for _, path := range created {
-			err = errors.Join(err, os.Remove(path))
-		}
-		if createdDir {
-			err = errors.Join(err, os.Remove(dir))
-		}
-	}()
-	for _, f := range files {
-		out, err := os.OpenFile(f.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
-			return fmt.Errorf("create %s: %w", f.path, err)
+			return err
 		}
-		created = append(created, f.path)
-		_, err = out.Write(f.src)
-		if closeErr := out.Close(); err == nil {
+		_, err = f.Write(src)
+		if closeErr := f.Close(); err == nil {
 			err = closeErr
 		}
 		if err != nil {
-			return fmt.Errorf("write %s: %w", f.path, err)
+			return err
 		}
 	}
 	return nil
