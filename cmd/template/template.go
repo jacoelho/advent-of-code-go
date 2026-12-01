@@ -38,14 +38,11 @@ var dayTmpl = template.Must(template.New("day").Parse(`package aoc{{ .Year }}
 
 import "io"
 
-func day{{ .PaddedDay }}p01(r io.Reader) (string, error) {
+{{ range $part := .Parts }}
+func day{{ $.PaddedDay }}p{{ $part }}(r io.Reader) (string, error) {
 	return "", nil
 }
-
-func day{{ .PaddedDay }}p02(r io.Reader) (string, error) {
-	return "", nil
-}
-`))
+{{ end }}`))
 
 var testTmpl = template.Must(template.New("test").Parse(`package aoc{{ .Year }}
 
@@ -117,6 +114,10 @@ func run(p puzzle) (err error) {
 		return fmt.Errorf("day %d: %d has days 1 to %d", p.Day, p.Year, last)
 	}
 
+	if _, err := os.Stat("go.mod"); err != nil {
+		return fmt.Errorf("run from the module root: %w", err)
+	}
+
 	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
 	base := filepath.Join(dir, "day"+p.PaddedDay())
 
@@ -141,16 +142,22 @@ func run(p puzzle) (err error) {
 		files[i].src = src
 	}
 
+	_, statErr := os.Stat(dir)
+	createdDir := errors.Is(statErr, os.ErrNotExist)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
 
 	var created []string
 	defer func() {
-		if err != nil {
-			for _, path := range created {
-				err = errors.Join(err, os.Remove(path))
-			}
+		if err == nil {
+			return
+		}
+		for _, path := range created {
+			err = errors.Join(err, os.Remove(path))
+		}
+		if createdDir {
+			err = errors.Join(err, os.Remove(dir))
 		}
 	}()
 	for _, f := range files {
