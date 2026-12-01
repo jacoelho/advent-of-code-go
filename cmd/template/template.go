@@ -74,28 +74,32 @@ func Test_day{{ $.PaddedDay }}p{{ $part }}(t *testing.T) {
 
 func main() {
 	now := time.Now()
-	p := puzzle{Year: now.Year(), Day: now.Day()}
-	flag.Func("year", "which year (default today's)", decimalFlag(&p.Year))
-	flag.Func("day", "which day (default today's)", decimalFlag(&p.Day))
+	year, day := decimal(now.Year()), decimal(now.Day())
+	flag.TextVar(&year, "year", year, "which year")
+	flag.TextVar(&day, "day", day, "which day")
 	flag.Parse()
 
-	if err := run(p); err != nil {
+	if err := run(puzzle{Year: int(year), Day: int(day)}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// decimalFlag parses base 10, unlike flag.IntVar, which reads a zero-padded
-// day such as 08 as octal.
-func decimalFlag(dst *int) func(string) error {
-	return func(s string) error {
-		v, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		*dst = v
-		return nil
+// decimal is an int flag value parsed in base 10, unlike flag.IntVar, which
+// reads a zero-padded day such as 08 as octal.
+type decimal int
+
+func (d decimal) MarshalText() ([]byte, error) {
+	return strconv.AppendInt(nil, int64(d), 10), nil
+}
+
+func (d *decimal) UnmarshalText(text []byte) error {
+	v, err := strconv.Atoi(string(text))
+	if err != nil {
+		return err
 	}
+	*d = decimal(v)
+	return nil
 }
 
 func lastDay(year int) int {
