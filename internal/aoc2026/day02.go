@@ -22,8 +22,12 @@ func colorOf(instruction byte) int {
 	return strings.IndexByte(waypointColors, instruction)
 }
 
+func backDistance(from, to int) int {
+	return xmath.Modulo(from-to, ringSize)
+}
+
 func travelDistance(from, to int) int {
-	return xmath.Modulo(to-from-1, ringSize) + 1
+	return ringSize - backDistance(from, to)
 }
 
 func scanInstructions(data []byte, atEOF bool) (int, []byte, error) {
@@ -54,7 +58,7 @@ func programMaxDistance(program iter.Seq[int]) int {
 	var count, farthestBack int
 	for color := range program {
 		count++
-		farthestBack = max(farthestBack, xmath.Modulo(startColor-color, ringSize))
+		farthestBack = max(farthestBack, backDistance(startColor, color))
 	}
 	return count*ringSize - farthestBack
 }
