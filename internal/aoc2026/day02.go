@@ -50,7 +50,7 @@ func programDistance(program iter.Seq[int]) int {
 	return total
 }
 
-func bestRearrangedDistance(program iter.Seq[int]) int {
+func maxDistance(program iter.Seq[int]) int {
 	var count, farthestBack int
 	for color := range program {
 		count++
@@ -69,6 +69,6 @@ func day02p01(r io.Reader) (string, error) {
 }
 
 func day02p02(r io.Reader) (string, error) {
-	distance, err := day02(newProgramScanner(r), bestRearrangedDistance)
+	distance, err := day02(newProgramScanner(r), maxDistance)
 	return strconv.Itoa(distance), err
 }
