@@ -3,6 +3,7 @@ package aoc2026
 import (
 	"bufio"
 	"io"
+	"iter"
 	"strconv"
 	"strings"
 
@@ -39,23 +40,35 @@ func newProgramScanner(r io.Reader) *scanner.Scanner[int] {
 	})
 }
 
-func day02p01(r io.Reader) (string, error) {
-	s := newProgramScanner(r)
+func programDistance(program iter.Seq[int]) int {
 	var total int
 	at := startColor
-	for next := range s.Values() {
+	for next := range program {
 		total += travelDistance(at, next)
 		at = next
 	}
-	return strconv.Itoa(total), s.Err()
+	return total
 }
 
-func day02p02(r io.Reader) (string, error) {
-	s := newProgramScanner(r)
+func bestRearrangedDistance(program iter.Seq[int]) int {
 	var count, farthestBack int
-	for color := range s.Values() {
+	for color := range program {
 		count++
 		farthestBack = max(farthestBack, xmath.Modulo(startColor-color, ringSize))
 	}
-	return strconv.Itoa(count*ringSize - farthestBack), s.Err()
+	return count*ringSize - farthestBack
+}
+
+func day02(s *scanner.Scanner[int], score func(iter.Seq[int]) int) (int, error) {
+	return score(s.Values()), s.Err()
+}
+
+func day02p01(r io.Reader) (string, error) {
+	distance, err := day02(newProgramScanner(r), programDistance)
+	return strconv.Itoa(distance), err
+}
+
+func day02p02(r io.Reader) (string, error) {
+	distance, err := day02(newProgramScanner(r), bestRearrangedDistance)
+	return strconv.Itoa(distance), err
 }
