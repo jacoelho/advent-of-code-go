@@ -59,16 +59,15 @@ func programMaxDistance(program iter.Seq[int]) int {
 	return count*ringSize - farthestBack
 }
 
-func day02(s *scanner.Scanner[int], score func(iter.Seq[int]) int) (int, error) {
-	return score(s.Values()), s.Err()
+func day02(r io.Reader, score func(iter.Seq[int]) int) (string, error) {
+	s := newProgramScanner(r)
+	return strconv.Itoa(score(s.Values())), s.Err()
 }
 
 func day02p01(r io.Reader) (string, error) {
-	distance, err := day02(newProgramScanner(r), programDistance)
-	return strconv.Itoa(distance), err
+	return day02(r, programDistance)
 }
 
 func day02p02(r io.Reader) (string, error) {
-	distance, err := day02(newProgramScanner(r), programMaxDistance)
-	return strconv.Itoa(distance), err
+	return day02(r, programMaxDistance)
 }
