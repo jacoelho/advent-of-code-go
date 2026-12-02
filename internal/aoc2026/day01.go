@@ -20,10 +20,7 @@ func countIDs(r io.Reader) ([1000]int, error) {
 		}
 		counts[id]++
 	}
-	if err := s.Err(); err != nil {
-		return [1000]int{}, fmt.Errorf("read IDs: %w", err)
-	}
-	return counts, nil
+	return counts, s.Err()
 }
 
 func mostCommon(a, b int) int {
