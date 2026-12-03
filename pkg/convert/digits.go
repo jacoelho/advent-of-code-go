@@ -43,7 +43,7 @@ func FromDigits[Slice ~[]T, T constraints.Signed](s Slice) T {
 // A '-' makes a number negative only when it directly precedes the number and
 // does not follow a digit, so "5 -3" yields [5 -3] but "5-3" yields [5 3].
 // Values that overflow T wrap.
-func ExtractDigits[T constraints.Signed](line string) []T {
+func ExtractDigits[T constraints.Signed, S ~string | ~[]byte](line S) []T {
 	var (
 		digits   []T
 		current  T
@@ -51,7 +51,8 @@ func ExtractDigits[T constraints.Signed](line string) []T {
 		sign     T = 1
 	)
 
-	for _, ch := range line {
+	for i := range len(line) {
+		ch := line[i]
 		switch {
 		case ch == '-' && !inNumber:
 			sign = -1
