@@ -19,7 +19,7 @@ type productRange struct {
 
 func parseProductRanges(r io.Reader) ([]productRange, error) {
 	s := scanner.NewScannerWithSplit(r, scanner.SplitBySeparator([]byte(",")), func(b []byte) (productRange, error) {
-		nums := convert.ExtractDigits[int](string(b))
+		nums := convert.ExtractDigits[int](b)
 		if len(nums) != 2 {
 			return productRange{}, fmt.Errorf("invalid range: %s", b)
 		}

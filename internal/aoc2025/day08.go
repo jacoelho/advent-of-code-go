@@ -16,7 +16,7 @@ import (
 
 func parseJunctionBoxes(r io.Reader) ([]grid.Position3D[int], error) {
 	s := scanner.NewScanner(r, func(line []byte) (grid.Position3D[int], error) {
-		nums := convert.ExtractDigits[int](string(line))
+		nums := convert.ExtractDigits[int](line)
 		if len(nums) != 3 {
 			return grid.Position3D[int]{}, fmt.Errorf("expected 3 integers, got %d", len(nums))
 		}

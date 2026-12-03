@@ -18,7 +18,7 @@ type Bytes struct {
 // ReadBytes reads one grid row per line of r. Rows must be non-empty and of
 // equal width, every cell must be one of the bytes in alphabet, and there must
 // be at least one row.
-func ReadBytes(r io.Reader, alphabet string) (Bytes, error) {
+func ReadBytes[A ~string | ~[]byte](r io.Reader, alphabet A) (Bytes, error) {
 	var allowed [256]bool
 	for i := range len(alphabet) {
 		allowed[alphabet[i]] = true

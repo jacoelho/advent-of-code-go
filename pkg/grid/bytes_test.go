@@ -39,6 +39,19 @@ func TestReadBytesRejectsMalformedGrids(t *testing.T) {
 	}
 }
 
+func TestReadBytesAcceptsByteSliceAlphabet(t *testing.T) {
+	g, err := ReadBytes(strings.NewReader(".#\n#.\n"), []byte{'.', '#'})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(g.Cells()) != ".##." {
+		t.Fatalf("cells %q", g.Cells())
+	}
+	if _, err := ReadBytes(strings.NewReader(".#\n"), []byte{'#'}); err == nil {
+		t.Fatal("cell outside byte alphabet accepted")
+	}
+}
+
 func TestBytesRowWritesDoNotSpillIntoNextRow(t *testing.T) {
 	g, err := ReadBytes(strings.NewReader("ab\ncd\n"), "abcdx")
 	if err != nil {

@@ -50,6 +50,9 @@ func TestExtractDigits(t *testing.T) {
 			if got := ExtractDigits[int](tt.input); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("ExtractDigits() = %v, want %v", got, tt.want)
 			}
+			if got := ExtractDigits[int]([]byte(tt.input)); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ExtractDigits([]byte) = %v, want %v", got, tt.want)
+			}
 		})
 	}
 }
