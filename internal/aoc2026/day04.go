@@ -18,10 +18,9 @@ func printsBarcode(barcode []byte, period int) bool {
 		var slotColor byte = illegible
 		for i := start; i < len(barcode); i += period {
 			switch color := barcode[i]; {
-			case color == illegible: // ignore
 			case slotColor == illegible:
 				slotColor = color
-			case color != slotColor:
+			case color != illegible && color != slotColor:
 				return false
 			}
 		}
