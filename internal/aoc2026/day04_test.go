@@ -1,0 +1,54 @@
+package aoc2026
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jacoelho/advent-of-code-go/internal/aoc"
+)
+
+func Test_day04p01(t *testing.T) {
+	tests := []aoc.TestInput{
+		{
+			Input: strings.NewReader(`rgbrgbrgbr
+?rv
+o??v???y
+??bg?v??
+??b?????
+???`),
+			Want: "16",
+		},
+		{
+			Input: aoc.FileInput(t, 2026, 4),
+			Want:  "8019",
+		},
+	}
+	aoc.AOCTest(t, day04p01, tests)
+}
+
+func Test_day04p02(t *testing.T) {
+	tests := []aoc.TestInput{
+		{
+			Input: strings.NewReader(`rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r`),
+			Want: "16",
+		},
+		{
+			Input: aoc.FileInput(t, 2026, 4),
+			Want:  "1561",
+		},
+	}
+	aoc.AOCTest(t, day04p02, tests)
+}
