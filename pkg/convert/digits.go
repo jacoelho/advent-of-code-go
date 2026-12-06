@@ -44,8 +44,15 @@ func FromDigits[Slice ~[]T, T constraints.Signed](s Slice) T {
 // does not follow a digit, so "5 -3" yields [5 -3] but "5-3" yields [5 3].
 // Values that overflow T wrap.
 func ExtractDigits[T constraints.Signed, S ~string | ~[]byte](line S) []T {
+	return AppendDigits[T](nil, line)
+}
+
+// AppendDigits appends the integers ExtractDigits would return for line to
+// digits and returns the extended slice. Like append, it reuses the backing
+// array of digits when it has room, so passing digits[:0] reuses a buffer
+// across calls.
+func AppendDigits[T constraints.Signed, S ~string | ~[]byte](digits []T, line S) []T {
 	var (
-		digits   []T
 		current  T
 		inNumber bool
 		sign     T = 1
