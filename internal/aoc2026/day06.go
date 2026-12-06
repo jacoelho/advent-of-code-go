@@ -40,7 +40,7 @@ func (g *lightGrid) wire(a, b lightID) {
 	(*g)[b].add(a)
 }
 
-func (g lightGrid) unseenNeighbour(light lightID, seen collections.BitSet[lightID], include func(lightID) bool) (lightID, bool) {
+func (g lightGrid) claimNeighbour(light lightID, seen collections.BitSet[lightID], include func(lightID) bool) (lightID, bool) {
 	for next := range g.neighbours(light) {
 		if !seen.Contains(next) && include(next) {
 			seen.Add(next)
@@ -50,28 +50,40 @@ func (g lightGrid) unseenNeighbour(light lightID, seen collections.BitSet[lightI
 	return 0, false
 }
 
+func (g lightGrid) isCorner(light lightID) bool {
+	return g[light].count == 2
+}
+
+func (g lightGrid) onBorder(light lightID) bool {
+	return g[light].count < 4
+}
+
+func (g lightGrid) topRow(seen collections.BitSet[lightID]) []lightID {
+	corner := lightID(slices.IndexFunc(g, func(w lightWires) bool { return w.count == 2 }))
+	seen.Add(corner)
+	row := []lightID{corner}
+	for {
+		light, _ := g.claimNeighbour(row[len(row)-1], seen, g.onBorder)
+		row = append(row, light)
+		if g.isCorner(light) {
+			return row
+		}
+	}
+}
+
 func (g lightGrid) rows() iter.Seq[[]lightID] {
 	return func(yield func([]lightID) bool) {
 		seen := collections.NewBitSet[lightID](len(g))
-		onEdge := func(l lightID) bool { return g[l].count < 4 }
-		anywhere := func(lightID) bool { return true }
-
-		corner := lightID(slices.IndexFunc(g, func(w lightWires) bool { return w.count == 2 }))
-		seen.Add(corner)
-		row := []lightID{corner}
-		for light := corner; g[light].count > 2 || len(row) == 1; {
-			light, _ = g.unseenNeighbour(light, seen, onEdge)
-			row = append(row, light)
-		}
-
+		anyLight := func(lightID) bool { return true }
+		row := g.topRow(seen)
 		next := make([]lightID, len(row))
 		for yield(row) {
 			for i, above := range row {
-				light, ok := g.unseenNeighbour(above, seen, anywhere)
+				below, ok := g.claimNeighbour(above, seen, anyLight)
 				if !ok {
 					return
 				}
-				next[i] = light
+				next[i] = below
 			}
 			row, next = next, row
 		}
@@ -79,9 +91,9 @@ func (g lightGrid) rows() iter.Seq[[]lightID] {
 }
 
 func (g lightGrid) middle() lightID {
-	for k, row := range xiter.Enumerate(g.rows()) {
-		if k == len(row)/2 {
-			return row[k]
+	for y, row := range xiter.Enumerate(g.rows()) {
+		if y == len(row)/2 {
+			return row[y]
 		}
 	}
 	return 0
@@ -161,7 +173,8 @@ func placeLight(r io.Reader, placed []lightPlacement, light lightID) (string, er
 		place := func(l lightID) grid.Position2D[int] {
 			return placed[0].at.Add(orient(local[l].Sub(anchor)))
 		}
-		if !slices.ContainsFunc(placed, func(p lightPlacement) bool { return place(p.light) != p.at }) {
+		misplaced := func(p lightPlacement) bool { return place(p.light) != p.at }
+		if !slices.ContainsFunc(placed, misplaced) {
 			at := place(light)
 			return fmt.Sprintf("%d,%d", at.X, at.Y), nil
 		}
