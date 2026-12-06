@@ -1,5 +1,5 @@
-// Package collections provides generic container types: a set, a stack, a
-// double-ended queue, and a binary heap.
+// Package collections provides generic container types: a set, a bit set, a
+// stack, a double-ended queue, and a binary heap.
 package collections
 
 import (
