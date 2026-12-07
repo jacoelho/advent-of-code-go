@@ -636,3 +636,84 @@ func TestSystemDegenerate(t *testing.T) {
 		t.Fatal("unused b must remain free")
 	}
 }
+
+func TestSystemPivotsInDeclarationOrderWhateverEquationOrder(t *testing.T) {
+	a, b, c := linear.Variable("a"), linear.Variable("b"), linear.Variable("c")
+	for _, tt := range []struct {
+		name      string
+		equations []linear.Equation[string]
+	}{
+		{"later column first", []linear.Equation[string]{
+			b.Scale(1).Add(c.Scale(1)).Equate(1),
+			a.Scale(1).Add(c.Scale(-1)).Equate(1),
+		}},
+		{"earlier pivot reduced by later row", []linear.Equation[string]{
+			a.Scale(1).Add(b.Scale(1)).Equate(2),
+			b.Scale(1).Add(c.Scale(1)).Equate(1),
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			system := linear.NewSystem(a, b, c)
+			for _, equation := range tt.equations {
+				system.Add(equation)
+			}
+			solution := solve(t, system)
+			if !slices.Equal(solution.Free(), []linear.Var[string]{c}) {
+				t.Fatalf("Free() = %v; want [c]", solution.Free())
+			}
+			for _, want := range []struct {
+				variable                 linear.Var[string]
+				constant, coefficientOfC int64
+			}{{a, 1, 1}, {b, 1, -1}} {
+				expression, err := solution.Expression(want.variable)
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantRat(t, expression.Constant(), want.constant, 1)
+				wantRat(t, expression.Coefficient(c), want.coefficientOfC, 1)
+			}
+		})
+	}
+}
+
+func TestSolutionValueOfPartlyDeterminedSystem(t *testing.T) {
+	x, y, z, w := linear.Variable("x"), linear.Variable("y"), linear.Variable("z"), linear.Variable("w")
+	solution := solve(t, linear.NewSystem(x, y, z, w).
+		Add(x.Scale(1).Add(y.Scale(1)).Equate(3)).
+		Add(x.Scale(1).Add(y.Scale(-1)).Equate(1)).
+		Add(z.Scale(1).Add(w.Scale(1)).Equate(5)))
+	for _, tt := range []struct {
+		variable linear.Var[string]
+		want     int64
+	}{{x, 2}, {y, 1}} {
+		got, err := solution.Value(tt.variable)
+		if err != nil {
+			t.Fatalf("Value(%s): %v", tt.variable.Key(), err)
+		}
+		wantRat(t, got, tt.want, 1)
+	}
+	for _, variable := range []linear.Var[string]{z, w} {
+		if _, err := solution.Value(variable); !errors.Is(err, linear.ErrUndetermined) {
+			t.Fatalf("Value(%s) error = %v; want ErrUndetermined", variable.Key(), err)
+		}
+	}
+}
+
+func TestSolutionValueIsExactRational(t *testing.T) {
+	a := linear.Variable("a")
+	solution := solve(t, linear.NewSystem(a).Add(a.Scale(2).Equate(3)))
+	got, err := solution.Value(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRat(t, got, 3, 2)
+}
+
+func TestSolutionValueOfUndeclaredVariable(t *testing.T) {
+	a := linear.Variable("a")
+	solution := solve(t, linear.NewSystem(a).Add(a.Scale(1).Equate(1)))
+	_, err := solution.Value(linear.Variable("b"))
+	if err == nil || errors.Is(err, linear.ErrUndetermined) {
+		t.Fatalf("Value(b) error = %v; want undeclared-variable error", err)
+	}
+}
