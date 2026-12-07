@@ -27,6 +27,19 @@ func (s *Solution[K]) Expression(variable Var[K]) (Expr[K], error) {
 	return s.expressions[column], nil
 }
 
+// Value returns variable's value, or an error wrapping ErrUndetermined when it
+// depends on a free variable.
+func (s *Solution[K]) Value(variable Var[K]) (Rat, error) {
+	expression, err := s.Expression(variable)
+	if err != nil {
+		return Rat{}, err
+	}
+	if len(expression.terms) > 0 {
+		return Rat{}, fmt.Errorf("%w: %v depends on free variable %v", ErrUndetermined, variable.key, expression.terms[0].variable.key)
+	}
+	return expression.constant, nil
+}
+
 // Bind requires exactly one assignment per free variable and returns all
 // declared values in an independent map. Failure returns no partial values.
 func (s *Solution[K]) Bind(assignments map[Var[K]]Rat) (map[Var[K]]Rat, error) {

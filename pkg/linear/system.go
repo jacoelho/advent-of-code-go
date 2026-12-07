@@ -11,9 +11,8 @@
 // integers exactly; ScaleRat and EquateRat accept computed or
 // arbitrary-precision rationals.
 //
-// Elimination is dense and uses arbitrary-precision arithmetic, so its cost
-// grows with variable count, equation count and the bit length of
-// intermediate values.
+// Elimination is sparse and exact; cost grows with fill-in and the bit length
+// of intermediate values.
 package linear
 
 import (
@@ -25,6 +24,9 @@ import (
 
 // ErrInconsistent means the equations have no rational solution.
 var ErrInconsistent = errors.New("inconsistent linear equations")
+
+// ErrUndetermined means a variable's value depends on a free variable.
+var ErrUndetermined = errors.New("undetermined variable")
 
 // System collects equations over a fixed set of declared variables.
 // Its zero value is a system with no variables. Add mutates the builder;
@@ -52,18 +54,6 @@ func (s *System[K]) Add(equation Equation[K]) *System[K] {
 	return s
 }
 
-func (s *System[K]) fillRow(row []Rat, equation Equation[K]) error {
-	for _, term := range equation.terms {
-		column := slices.Index(s.variables, term.variable)
-		if column < 0 {
-			return fmt.Errorf("undeclared variable %v", term.variable.key)
-		}
-		row[column] = term.coefficient
-	}
-	row[len(s.variables)] = equation.rhs
-	return nil
-}
-
 // Solve leaves s unchanged and returns an independent solution.
 // Free variables are original variables chosen by declaration-order pivoting.
 // A system without equations leaves every declared variable free.
@@ -74,54 +64,48 @@ func (s *System[K]) Solve() (*Solution[K], error) {
 	if s.err != nil {
 		return nil, s.err
 	}
-	n := len(s.variables)
-	width := n + 1
-	data := make([]Rat, len(s.equations)*width)
-	m := make([][]Rat, len(s.equations))
-	for i, equation := range s.equations {
-		m[i] = data[i*width : (i+1)*width : (i+1)*width]
-		if err := s.fillRow(m[i], equation); err != nil {
-			return nil, fmt.Errorf("equation %d: %w", i+1, err)
-		}
+	columns := make(map[Var[K]]int, len(s.variables))
+	for column, variable := range s.variables {
+		columns[variable] = column
 	}
-	pivotCols, consistent := rref(m)
+	rows := make([]sparseRow, len(s.equations))
+	for i, equation := range s.equations {
+		entries := make([]entry, len(equation.terms))
+		for j, term := range equation.terms {
+			column, declared := columns[term.variable]
+			if !declared {
+				return nil, fmt.Errorf("equation %d: undeclared variable %v", i+1, term.variable.key)
+			}
+			entries[j] = entry{column: column, coefficient: term.coefficient}
+		}
+		slices.SortFunc(entries, func(a, b entry) int { return cmp.Compare(a.column, b.column) })
+		rows[i] = sparseRow{entries: entries, rhs: equation.rhs}
+	}
+	pivots, consistent := rref(rows, len(s.variables))
 	if !consistent {
 		return nil, ErrInconsistent
 	}
-	pivotRows := make([]int, n)
-	for column := range pivotRows {
-		pivotRows[column] = -1
-	}
-	for row, column := range pivotCols {
-		pivotRows[column] = row
-	}
 	var free []Var[K]
-	var freeColumns []int
+	expressions := make([]Expr[K], len(s.variables))
 	for column, variable := range s.variables {
-		if pivotRows[column] < 0 {
+		pivot := pivots[column]
+		if pivot == nil {
 			free = append(free, variable)
-			freeColumns = append(freeColumns, column)
-		}
-	}
-	// Expression terms use key order; public free variables keep declaration order.
-	slices.SortFunc(freeColumns, func(a, b int) int {
-		return cmp.Compare(s.variables[a].key, s.variables[b].key)
-	})
-	expressions := make([]Expr[K], n)
-	for column, variable := range s.variables {
-		row := pivotRows[column]
-		if row < 0 {
 			expressions[column] = variable.Scale(1)
 			continue
 		}
-		expression := Expr[K]{constant: m[row][n]}
-		for _, freeColumn := range freeColumns {
-			if coefficient := m[row][freeColumn]; !coefficient.IsZero() {
+		expression := Expr[K]{constant: pivot.rhs}
+		for _, e := range pivot.entries {
+			if e.column != column {
 				expression.terms = append(expression.terms, term[K]{
-					variable: s.variables[freeColumn], coefficient: coefficient.Neg(),
+					variable: s.variables[e.column], coefficient: e.coefficient.Neg(),
 				})
 			}
 		}
+		// Expression terms use key order; public free variables keep declaration order.
+		slices.SortFunc(expression.terms, func(a, b term[K]) int {
+			return cmp.Compare(a.variable.key, b.variable.key)
+		})
 		expressions[column] = expression
 	}
 	return &Solution[K]{variables: s.variables, free: free, expressions: expressions}, nil
