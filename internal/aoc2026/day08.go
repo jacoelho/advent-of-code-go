@@ -33,30 +33,16 @@ func readPasswordSpec(r io.Reader) (passwordSpec, error) {
 	return passwordSpec{seed: values[0], start: start, length: length}, err
 }
 
-// extensionStep returns the step N whose appended block holds the letter at
-// offset past the seed. Step N's block starts at offset (N-1)N/2, so N is the
-// largest integer with N² - N - 2·offset <= 0, the floor of the quadratic root
-// (1 + √(1 + 8·offset)) / 2. Taking the integer square root first gives the
-// same floor.
-func extensionStep(offset int) int {
-	return (1 + xmath.Sqrt(1+8*offset)) / 2
-}
-
-func writeExtended(seed string, dst []byte, i int) {
-	for len(dst) > 0 {
-		if i < len(seed) {
-			copied := copy(dst, seed[i:])
-			dst, i = dst[copied:], i+copied
-			continue
-		}
-		offset := i - len(seed)
-		step := extensionStep(offset)
-		inBlock := offset - (step-1)*step/2
-		run := min(len(dst), step-inBlock)
-		writeExtended(seed, dst[:run], 2*step-1-inBlock-run)
-		slices.Reverse(dst[:run])
-		dst, i = dst[run:], i+run
+// letter returns the letter at position i. Step n appends its block at offset
+// n(n-1)/2 past the seed, so the step holding offset i is the largest n with
+// n² - n - 2i <= 0, the floor of the quadratic root (1 + √(1 + 8i)) / 2.
+func letter(seed string, i int) byte {
+	for i >= len(seed) {
+		i -= len(seed)
+		n := (1 + xmath.Sqrt(1+8*i)) / 2
+		i = 2*n - 2 - (i - n*(n-1)/2)
 	}
+	return seed[i]
 }
 
 func passPassword(r io.Reader, securityProtocol int) (string, error) {
@@ -65,7 +51,9 @@ func passPassword(r io.Reader, securityProtocol int) (string, error) {
 		return "", err
 	}
 	password := make([]byte, spec.length)
-	writeExtended(spec.seed, password, securityProtocol+spec.start-1)
+	for k := range password {
+		password[k] = letter(spec.seed, securityProtocol+spec.start-1+k)
+	}
 	return string(password), nil
 }
 
