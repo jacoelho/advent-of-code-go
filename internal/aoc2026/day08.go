@@ -42,13 +42,21 @@ func extensionStep(offset int) int {
 	return (1 + xmath.Sqrt(1+8*offset)) / 2
 }
 
-func extendedLetter(seed string, i int) byte {
-	for i >= len(seed) {
+func writeExtended(seed string, dst []byte, i int) {
+	for len(dst) > 0 {
+		if i < len(seed) {
+			copied := copy(dst, seed[i:])
+			dst, i = dst[copied:], i+copied
+			continue
+		}
 		offset := i - len(seed)
-		n := extensionStep(offset)
-		i = 2*n - 2 - (offset - (n-1)*n/2)
+		step := extensionStep(offset)
+		inBlock := offset - (step-1)*step/2
+		run := min(len(dst), step-inBlock)
+		writeExtended(seed, dst[:run], 2*step-1-inBlock-run)
+		slices.Reverse(dst[:run])
+		dst, i = dst[run:], i+run
 	}
-	return seed[i]
 }
 
 func passPassword(r io.Reader, securityProtocol int) (string, error) {
@@ -57,9 +65,7 @@ func passPassword(r io.Reader, securityProtocol int) (string, error) {
 		return "", err
 	}
 	password := make([]byte, spec.length)
-	for k := range password {
-		password[k] = extendedLetter(spec.seed, securityProtocol+spec.start-1+k)
-	}
+	writeExtended(spec.seed, password, securityProtocol+spec.start-1)
 	return string(password), nil
 }
 
