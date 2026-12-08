@@ -3,6 +3,8 @@
 package xmath
 
 import (
+	"math/bits"
+
 	"golang.org/x/exp/constraints"
 )
 
@@ -13,6 +15,22 @@ func Abs[T constraints.Signed](v T) T {
 		return -v
 	}
 	return v
+}
+
+// Sqrt returns the integer square root of v, the largest r with r*r <= v.
+// It panics if v is negative.
+func Sqrt[T constraints.Integer](v T) T {
+	if v < 0 {
+		panic("xmath: square root of negative number")
+	}
+	if v < 2 {
+		return v
+	}
+	x := T(1) << ((bits.Len64(uint64(v)) + 1) / 2)
+	for y := (x + v/x) / 2; y < x; y = (x + v/x) / 2 {
+		x = y
+	}
+	return x
 }
 
 // Modulo returns a modulo b with the sign of b, so the result lies in [0, b)
