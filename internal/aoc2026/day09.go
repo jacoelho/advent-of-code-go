@@ -2,7 +2,6 @@ package aoc2026
 
 import (
 	"io"
-	"iter"
 	"strconv"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/collections"
@@ -23,16 +22,6 @@ var offsets = [...]grid.Position2D[int]{
 	right: {X: 1, Y: 0},
 	down:  {X: 0, Y: 1},
 	left:  {X: -1, Y: 0},
-}
-
-func directions() iter.Seq[direction] {
-	return func(yield func(direction) bool) {
-		for d := range direction(len(offsets)) {
-			if !yield(d) {
-				return
-			}
-		}
-	}
 }
 
 func (d direction) opposite() direction {
@@ -100,123 +89,129 @@ func (s sides) shape() (traceShape, bool) {
 	return traceShape{}, false
 }
 
-type connectionRule func(r *repair, p grid.Position2D[int])
+type cell int
 
-func degreeRule(r *repair, p grid.Position2D[int]) {
-	s := r.sides[r.board.Index(p)]
+type connectionRule func(r *repair, i cell)
+
+func degreeRule(r *repair, i cell) {
+	s := r.sides[i]
 	switch c, u := s.count(connected), s.count(undecided); {
 	case c == 2:
-		r.decideRemaining(p, disconnected)
+		r.decideRemaining(i, disconnected)
 	case c+u == 2:
-		r.decideRemaining(p, connected)
+		r.decideRemaining(i, connected)
 	}
 }
 
-func earlyLoopRule(r *repair, p grid.Position2D[int]) {
-	i := r.board.Index(p)
+func earlyLoopRule(r *repair, i cell) {
 	if r.sides[i].count(connected) != 1 || r.paths == 1 {
 		return
 	}
-	for d := range directions() {
-		if d.from(p) == r.otherEnd[i] {
-			r.decide(p, d, disconnected)
+	for d := range direction(len(offsets)) {
+		if r.sides[i][d] == undecided && r.neighbour(i, d) == r.otherEnd[i] {
+			r.decide(i, d, disconnected)
 		}
 	}
 }
 
-func singleLoopRule(r *repair, p grid.Position2D[int]) {
-	degreeRule(r, p)
-	earlyLoopRule(r, p)
+func singleLoopRule(r *repair, i cell) {
+	degreeRule(r, i)
+	earlyLoopRule(r, i)
 }
 
 type repair struct {
 	board    grid.Bytes
+	steps    [len(offsets)]cell
 	paths    int
 	sides    []sides
-	otherEnd []grid.Position2D[int]
+	otherEnd []cell
 	queued   []bool
-	queue    *collections.Deque[grid.Position2D[int]]
+	queue    *collections.Deque[cell]
 }
 
 func newRepair(board grid.Bytes) *repair {
 	n := len(board.Cells())
 	r := &repair{
 		board:    board,
+		steps:    [...]cell{up: cell(-board.Width()), right: 1, down: cell(board.Width()), left: -1},
 		sides:    make([]sides, n),
-		otherEnd: make([]grid.Position2D[int], n),
+		otherEnd: make([]cell, n),
 		queued:   make([]bool, n),
-		queue:    collections.NewDeque[grid.Position2D[int]](n),
+		queue:    collections.NewDeque[cell](n),
 	}
 	for i, glyph := range board.Cells() {
 		p := board.Position(i)
-		r.otherEnd[i] = p
+		r.otherEnd[i] = cell(i)
 		if glyph == '#' {
 			continue
 		}
 		r.paths++
-		for d := range directions() {
+		for d := range direction(len(offsets)) {
 			if q := d.from(p); board.Contains(q) && board.At(q) != '#' {
 				r.sides[i][d] = undecided
 			}
 		}
 	}
 	for i, glyph := range board.Cells() {
-		p := board.Position(i)
-		r.enqueue(p)
+		c := cell(i)
+		r.enqueue(c)
 		if glyph == '#' || glyph == '.' {
 			continue
 		}
 		for _, d := range shapeOfGlyph(glyph).ends {
-			r.decide(p, d, connected)
+			r.decide(c, d, connected)
 		}
-		r.decideRemaining(p, disconnected)
+		r.decideRemaining(c, disconnected)
 	}
 	return r
 }
 
-func (r *repair) enqueue(p grid.Position2D[int]) {
-	if i := r.board.Index(p); !r.queued[i] {
+func (r *repair) neighbour(i cell, d direction) cell {
+	return i + r.steps[d]
+}
+
+func (r *repair) enqueue(i cell) {
+	if !r.queued[i] {
 		r.queued[i] = true
-		r.queue.PushBack(p)
+		r.queue.PushBack(i)
 	}
 }
 
-func (r *repair) decide(p grid.Position2D[int], d direction, state side) {
-	i := r.board.Index(p)
+func (r *repair) decide(i cell, d direction, state side) {
 	if r.sides[i][d] != undecided {
 		return
 	}
-	q := d.from(p)
+	j := r.neighbour(i, d)
 	r.sides[i][d] = state
-	r.sides[r.board.Index(q)][d.opposite()] = state
-	r.enqueue(p)
-	r.enqueue(q)
+	r.sides[j][d.opposite()] = state
+	r.enqueue(i)
+	r.enqueue(j)
 	if state == connected {
-		r.join(p, q)
+		r.join(i, j)
 	}
 }
 
-func (r *repair) decideRemaining(p grid.Position2D[int], state side) {
-	for d := range directions() {
-		r.decide(p, d, state)
+func (r *repair) decideRemaining(i cell, state side) {
+	for d := range direction(len(offsets)) {
+		r.decide(i, d, state)
 	}
 }
 
-func (r *repair) join(p, q grid.Position2D[int]) {
-	a, z := r.otherEnd[r.board.Index(p)], r.otherEnd[r.board.Index(q)]
-	if a == q {
+func (r *repair) join(i, j cell) {
+	a, z := r.otherEnd[i], r.otherEnd[j]
+	if a == j {
 		return
 	}
-	r.otherEnd[r.board.Index(a)], r.otherEnd[r.board.Index(z)] = z, a
+	r.otherEnd[a], r.otherEnd[z] = z, a
 	r.paths--
 	r.enqueue(a)
 	r.enqueue(z)
 }
 
 func (r *repair) deduce(rule connectionRule) {
-	for p, ok := r.queue.PopFront(); ok; p, ok = r.queue.PopFront() {
-		r.queued[r.board.Index(p)] = false
-		rule(r, p)
+	for i, ok := r.queue.PopFront(); ok; i, ok = r.queue.PopFront() {
+		r.queued[i] = false
+		rule(r, i)
 	}
 }
 
