@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/conc"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
@@ -128,17 +129,16 @@ func pairBroadcasts(a, b robotMaze) []int {
 	}
 	goal := pairIndex(a.shelter(), b.shelter())
 	broadcasts[goal] = 0
-	queue := []int{goal}
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
+	queue := collections.NewDeque[int](len(broadcasts))
+	queue.PushBack(goal)
+	for current, ok := queue.PopFront(); ok; current, ok = queue.PopFront() {
 		p, q := current/b.size(), current%b.size()
 		for d := range arrivalsA {
 			for _, fromP := range arrivalsA[d][p] {
 				for _, fromQ := range arrivalsB[d][q] {
 					if prev := pairIndex(fromP, fromQ); broadcasts[prev] == unreached {
 						broadcasts[prev] = broadcasts[current] + 1
-						queue = append(queue, prev)
+						queue.PushBack(prev)
 					}
 				}
 			}
