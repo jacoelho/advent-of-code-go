@@ -254,3 +254,67 @@ func TestWeightedSearchAgainstDistances(t *testing.T) {
 		}
 	}
 }
+
+func TestAStarAdmissibleHeuristicAgainstDistances(t *testing.T) {
+	random := rand.New(rand.NewPCG(7, 11))
+	const infinity = 1 << 50
+	for trial := range 5000 {
+		n := 2 + random.IntN(8)
+		scale := []int{1, 3, 1000, 1 << 30}[random.IntN(4)]
+		weights, distances := make([][]int, n), make([][]int, n)
+		for i := range n {
+			weights[i], distances[i] = make([]int, n), make([]int, n)
+			for j := range n {
+				weights[i][j] = -1
+				distances[i][j] = infinity
+				if i != j && random.IntN(3) == 0 {
+					weights[i][j] = random.IntN(5) * (1 + random.IntN(scale))
+					distances[i][j] = weights[i][j]
+				}
+			}
+			distances[i][i] = 0
+		}
+		for k := range n {
+			for i := range n {
+				for j := range n {
+					distances[i][j] = min(distances[i][j], distances[i][k]+distances[k][j])
+				}
+			}
+		}
+		estimates := make([]int, n)
+		for i := range n - 1 {
+			if d := distances[i][n-1]; d < infinity {
+				estimates[i] = random.IntN(d + 1)
+			} else {
+				estimates[i] = random.IntN(1000)
+			}
+		}
+		edges := func(from int, yield func(int, int) bool) error {
+			for to, cost := range weights[from] {
+				if cost >= 0 && !yield(to, cost) {
+					break
+				}
+			}
+			return nil
+		}
+		goal := func(node int) bool { return node == n-1 }
+		want, reachable := distances[0][n-1], distances[0][n-1] < infinity
+		cost, path, found, err := AStar(0, goal, edges, func(node int) int { return estimates[node] }, Limits{})
+		if err != nil || found != reachable || found && cost != want {
+			t.Fatalf("trial %d: (%d, %v, %v), want (%d, %v)", trial, cost, found, err, want, reachable)
+		}
+		if !found {
+			continue
+		}
+		pathCost := 0
+		for i := 1; i < len(path); i++ {
+			if weights[path[i-1]][path[i]] < 0 {
+				t.Fatalf("trial %d: nonexistent path edge %v", trial, path)
+			}
+			pathCost += weights[path[i-1]][path[i]]
+		}
+		if pathCost != want || path[0] != 0 || path[len(path)-1] != n-1 {
+			t.Fatalf("trial %d: path %v costs %d, want %d", trial, path, pathCost, want)
+		}
+	}
+}

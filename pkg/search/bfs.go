@@ -71,7 +71,7 @@ func BFSDistanceTo[T comparable](start, target T, neighbours func(T) iter.Seq[T]
 		return 0
 	}
 	distance := -1
-	bfsDistances(start, math.MaxInt, neighbours, func(node T, depth int) bool {
+	bfsDistances([]T{start}, math.MaxInt, neighbours, func(node T, depth int) bool {
 		if node != target {
 			return true
 		}
@@ -85,7 +85,7 @@ func BFSDistanceTo[T comparable](start, target T, neighbours func(T) iter.Seq[T]
 // reachable node.
 func BFSMaxDistance[T comparable](start T, neighbours func(T) iter.Seq[T]) int {
 	maxDist := 0
-	bfsDistances(start, math.MaxInt, neighbours, func(_ T, depth int) bool {
+	bfsDistances([]T{start}, math.MaxInt, neighbours, func(_ T, depth int) bool {
 		maxDist = depth
 		return true
 	})
@@ -95,20 +95,31 @@ func BFSMaxDistance[T comparable](start T, neighbours func(T) iter.Seq[T]) int {
 // BFSDistances returns the shortest-path distance from start to every reachable
 // node, including start at distance zero.
 func BFSDistances[T comparable](start T, neighbours func(T) iter.Seq[T]) map[T]int {
-	return bfsDistances(start, math.MaxInt, neighbours, nil)
+	return bfsDistances([]T{start}, math.MaxInt, neighbours, nil)
+}
+
+// BFSDistancesFrom returns the shortest-path distance from the nearest of
+// starts to every reachable node, including each start at distance zero.
+func BFSDistancesFrom[T comparable](starts []T, neighbours func(T) iter.Seq[T]) map[T]int {
+	return bfsDistances(starts, math.MaxInt, neighbours, nil)
 }
 
 // BFSDistancesWithin returns the shortest-path distance from start to every
 // node at most maxDistance edges away, including start at distance zero. Nodes
 // at maxDistance are not expanded, so neighbours is never called for them.
 func BFSDistancesWithin[T comparable](start T, maxDistance int, neighbours func(T) iter.Seq[T]) map[T]int {
-	return bfsDistances(start, maxDistance, neighbours, nil)
+	return bfsDistances([]T{start}, maxDistance, neighbours, nil)
 }
 
-func bfsDistances[T comparable](start T, maxDistance int, neighbours func(T) iter.Seq[T], visit func(T, int) bool) map[T]int {
-	distances := map[T]int{start: 0}
-	frontier := collections.NewDeque[T](10)
-	frontier.PushBack(start)
+func bfsDistances[T comparable](starts []T, maxDistance int, neighbours func(T) iter.Seq[T], visit func(T, int) bool) map[T]int {
+	distances := make(map[T]int, len(starts))
+	frontier := collections.NewDeque[T](max(10, len(starts)))
+	for _, start := range starts {
+		if _, seen := distances[start]; !seen {
+			distances[start] = 0
+			frontier.PushBack(start)
+		}
+	}
 	var depth int
 	enqueue := func(neighbour T) bool {
 		if _, seen := distances[neighbour]; !seen {

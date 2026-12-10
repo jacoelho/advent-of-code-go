@@ -57,7 +57,7 @@ func TestTraversalReplay(t *testing.T) {
 }
 
 func TestBFSDistances(t *testing.T) {
-	for _, operation := range []string{"all", "within", "within zero", "maximum", "target", "unreachable", "start"} {
+	for _, operation := range []string{"all", "within", "within zero", "from", "maximum", "target", "unreachable", "start"} {
 		t.Run(operation, func(t *testing.T) {
 			expanded := make(map[int]bool)
 			neighbours := func(node int) iter.Seq[int] {
@@ -78,6 +78,10 @@ func TestBFSDistances(t *testing.T) {
 				}
 				if expanded[4] {
 					t.Fatal("expanded a node at the distance limit")
+				}
+			case "from":
+				if got := BFSDistancesFrom([]int{1, 5, 1}, neighbours); !maps.Equal(got, map[int]int{1: 0, 2: 1, 3: 1, 4: 2, 5: 0}) {
+					t.Fatalf("distances from 1 and 5 = %v", got)
 				}
 			case "within zero":
 				if got := BFSDistancesWithin(1, 0, neighbours); !maps.Equal(got, map[int]int{1: 0}) {
