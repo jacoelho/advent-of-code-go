@@ -13,7 +13,7 @@ import (
 
 func hash(s string) int {
 	current := 0
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		current += int(s[i])
 		current *= 17
 		current %= 256

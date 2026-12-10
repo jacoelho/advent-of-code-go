@@ -13,7 +13,7 @@ func boxIDs(r io.Reader) ([]string, error) {
 	var ids []string
 	for s.Scan() {
 		id := s.Text()
-		if len(id) == 0 || strings.IndexFunc(id, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
+		if id == "" || strings.IndexFunc(id, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
 			return nil, fmt.Errorf("invalid box ID %q", id)
 		}
 		if len(ids) > 0 && len(id) != len(ids[0]) {

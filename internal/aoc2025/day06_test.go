@@ -20,7 +20,7 @@ func Test_day06p01(t *testing.T) {
 			Want: "4277556",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 06),
+			Input: aoc.FileInput(t, 2025, 6),
 			Want:  "3261038365331",
 		},
 	}
@@ -37,7 +37,7 @@ func Test_day06p02(t *testing.T) {
 			Want: "3263827",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 06),
+			Input: aoc.FileInput(t, 2025, 6),
 			Want:  "8342588849093",
 		},
 	}

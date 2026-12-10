@@ -32,12 +32,14 @@ func (g lightGrid) neighbours(light lightID) iter.Seq[lightID] {
 	return slices.Values(g[light].to[:g[light].count])
 }
 
-func (g *lightGrid) wire(a, b lightID) {
-	if n := int(max(a, b)) + 1; n > len(*g) {
-		*g = append(*g, make([]lightWires, n-len(*g))...)
+func (g lightGrid) wire(a, b lightID) lightGrid {
+	wired := g
+	if n := int(max(a, b)) + 1; n > len(wired) {
+		wired = append(wired, make([]lightWires, n-len(wired))...)
 	}
-	(*g)[a].add(b)
-	(*g)[b].add(a)
+	wired[a].add(b)
+	wired[b].add(a)
+	return wired
 }
 
 func (g lightGrid) claimNeighbour(light lightID, seen collections.BitSet[lightID], include func(lightID) bool) (lightID, bool) {
@@ -152,7 +154,7 @@ func readLightGrid(r io.Reader) (lightGrid, error) {
 	var g lightGrid
 	for wired := range s.Values() {
 		for _, other := range wired[1:] {
-			g.wire(lightID(wired[0]), lightID(other))
+			g = g.wire(lightID(wired[0]), lightID(other))
 		}
 	}
 	return g, s.Err()

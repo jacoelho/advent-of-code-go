@@ -117,7 +117,7 @@ func matchesMessage(rules map[int]messageRule, message string) bool {
 	chart := make([]messageChart, len(message)+1)
 	chart[0].add(messageState{rule: -1})
 	for position := range chart {
-		for i := 0; i < len(chart[position].states); i++ {
+		for i := 0; i < len(chart[position].states); i++ { //nolint:intrange // add grows the column while it is scanned
 			state := chart[position].states[i]
 			symbols := sequence(state)
 			if state.next == len(symbols) {

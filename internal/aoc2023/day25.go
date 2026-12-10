@@ -25,7 +25,7 @@ type wiringDiagram struct {
 func parseWiringLine(line []byte) (wiringLine, error) {
 	node, neighbors, ok := strings.Cut(string(line), ":")
 	validName := func(name string) bool {
-		return len(name) > 0 && !strings.ContainsRune(name, ':') && !strings.ContainsFunc(name, unicode.IsSpace)
+		return name != "" && !strings.ContainsRune(name, ':') && !strings.ContainsFunc(name, unicode.IsSpace)
 	}
 	if !ok || !validName(node) {
 		return wiringLine{}, fmt.Errorf("invalid wiring declaration %q", line)

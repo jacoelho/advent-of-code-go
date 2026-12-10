@@ -76,11 +76,11 @@ func (f cardMap) then(g cardMap) cardMap {
 
 func (f cardMap) pow(n uint64) cardMap {
 	result := cardMap{a: 1 % f.mod, mod: f.mod}
-	for ; n > 0; n >>= 1 {
+	for square := f; n > 0; n >>= 1 {
 		if n&1 != 0 {
-			result = result.then(f)
+			result = result.then(square)
 		}
-		f = f.then(f)
+		square = square.then(square)
 	}
 	return result
 }

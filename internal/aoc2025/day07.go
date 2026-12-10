@@ -5,8 +5,9 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 	"github.com/jacoelho/decimal"
+
+	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 )
 
 type tachyonManifold struct {

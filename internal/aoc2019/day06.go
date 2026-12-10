@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
@@ -64,8 +65,8 @@ func orbitDepths(parents map[string]string) (map[string]int, error) {
 			}
 			current = parent
 		}
-		for i := len(chain) - 1; i >= 0; i-- {
-			depths[chain[i]] = depths[parents[chain[i]]] + 1
+		for _, c := range slices.Backward(chain) {
+			depths[c] = depths[parents[c]] + 1
 		}
 	}
 	return depths, nil

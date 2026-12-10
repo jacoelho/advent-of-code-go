@@ -111,7 +111,7 @@ func TestCalibrationAgainstForwardEvaluation(t *testing.T) {
 					}
 				}
 				evaluate(1, big.NewInt(values[0]))
-				for target := int64(0); target <= 50; target++ {
+				for target := range int64(51) {
 					got := calibrationReachable(values, target, concat)
 					want := reachable[strconv.FormatInt(target, 10)]
 					if got != want {

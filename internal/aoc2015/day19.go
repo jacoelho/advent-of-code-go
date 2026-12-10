@@ -125,35 +125,41 @@ func medicineGrammar(rules []medicineRule, molecule string) (map[string]int, [][
 	return ids, right, target, true
 }
 
-func medicineParseCost(rules []medicineRule, ids map[string]int, right [][]string, target []string) (int, error) {
-	type binaryRule struct{ parent, left, right, cost int }
-	type unitRule struct{ parent, child int }
-	var binary []binaryRule
-	var units []unitRule
+type medicineBinaryRule struct{ parent, left, right, cost int }
+
+type medicineUnitRule struct{ parent, child int }
+
+const medicineNoDerivation = math.MaxInt / 4
+
+func binarizeMedicineRules(rules []medicineRule, ids map[string]int, right [][]string) ([]medicineBinaryRule, []medicineUnitRule, int) {
+	var binary []medicineBinaryRule
+	var units []medicineUnitRule
 	symbols := len(ids)
 	for i, rule := range rules {
 		parent := ids[rule.from]
 		rhs := right[i]
 		if len(rhs) == 1 {
-			units = append(units, unitRule{parent, ids[rhs[0]]})
+			units = append(units, medicineUnitRule{parent, ids[rhs[0]]})
 			continue
 		}
 		cost := 1
-		for j := 0; j < len(rhs)-2; j++ {
-			binary = append(binary, binaryRule{parent, ids[rhs[j]], symbols, cost})
+		for j := range len(rhs) - 2 {
+			binary = append(binary, medicineBinaryRule{parent, ids[rhs[j]], symbols, cost})
 			parent = symbols
 			symbols++
 			cost = 0
 		}
-		binary = append(binary, binaryRule{parent, ids[rhs[len(rhs)-2]], ids[rhs[len(rhs)-1]], cost})
+		binary = append(binary, medicineBinaryRule{parent, ids[rhs[len(rhs)-2]], ids[rhs[len(rhs)-1]], cost})
 	}
+	return binary, units, symbols
+}
 
-	const infinity = math.MaxInt / 4
+func medicineUnitClosure(units []medicineUnitRule, symbols int) [][]int {
 	unit := make([][]int, symbols)
 	for parent := range unit {
 		unit[parent] = make([]int, symbols)
 		for child := range symbols {
-			unit[parent][child] = infinity
+			unit[parent][child] = medicineNoDerivation
 		}
 		unit[parent][parent] = 0
 	}
@@ -167,14 +173,60 @@ func medicineParseCost(rules []medicineRule, ids map[string]int, right [][]strin
 			}
 		}
 	}
+	return unit
+}
 
-	byLeft := make([][]binaryRule, symbols)
+func keepCheaper(costs map[int]int, symbol, cost int) {
+	if previous, exists := costs[symbol]; !exists || cost < previous {
+		costs[symbol] = cost
+	}
+}
+
+type medicineChart struct {
+	width  int
+	cells  []map[int]int
+	byLeft [][]medicineBinaryRule
+	unit   [][]int
+}
+
+func (chart medicineChart) span(start, end int) map[int]int {
+	return chart.cells[start*chart.width+end]
+}
+
+func (chart medicineChart) splitCosts(costs map[int]int, start, split, end int) {
+	right := chart.span(split, end)
+	for left, leftCost := range chart.span(start, split) {
+		for _, rule := range chart.byLeft[left] {
+			if rightCost, exists := right[rule.right]; exists {
+				keepCheaper(costs, rule.parent, leftCost+rightCost+rule.cost)
+			}
+		}
+	}
+}
+
+func (chart medicineChart) applyUnitRules(costs map[int]int) {
+	for child, cost := range costs {
+		for parent := range chart.unit {
+			if chart.unit[parent][child] != medicineNoDerivation {
+				keepCheaper(costs, parent, cost+chart.unit[parent][child])
+			}
+		}
+	}
+}
+
+func medicineParseCost(rules []medicineRule, ids map[string]int, right [][]string, target []string) (int, error) {
+	binary, units, symbols := binarizeMedicineRules(rules, ids, right)
+	byLeft := make([][]medicineBinaryRule, symbols)
 	for _, rule := range binary {
 		byLeft[rule.left] = append(byLeft[rule.left], rule)
 	}
-
 	width := len(target) + 1
-	chart := make([]map[int]int, width*width)
+	chart := medicineChart{
+		width:  width,
+		cells:  make([]map[int]int, width*width),
+		byLeft: byLeft,
+		unit:   medicineUnitClosure(units, symbols),
+	}
 	for length := 1; length <= len(target); length++ {
 		for start := 0; start+length <= len(target); start++ {
 			end := start + length
@@ -183,35 +235,14 @@ func medicineParseCost(rules []medicineRule, ids map[string]int, right [][]strin
 				costs[ids[target[start]]] = 0
 			}
 			for split := start + 1; split < end; split++ {
-				for left, leftCost := range chart[start*width+split] {
-					for _, rule := range byLeft[left] {
-						rightCost, exists := chart[split*width+end][rule.right]
-						if !exists {
-							continue
-						}
-						cost := leftCost + rightCost + rule.cost
-						if previous, exists := costs[rule.parent]; !exists || cost < previous {
-							costs[rule.parent] = cost
-						}
-					}
-				}
+				chart.splitCosts(costs, start, split, end)
 			}
-			for child, cost := range costs {
-				for parent := range symbols {
-					if unit[parent][child] == infinity {
-						continue
-					}
-					total := cost + unit[parent][child]
-					if previous, exists := costs[parent]; !exists || total < previous {
-						costs[parent] = total
-					}
-				}
-			}
-			chart[start*width+end] = costs
+			chart.applyUnitRules(costs)
+			chart.cells[start*width+end] = costs
 		}
 	}
 
-	if cost, ok := chart[len(target)][ids["e"]]; ok {
+	if cost, ok := chart.span(0, len(target))[ids["e"]]; ok {
 		return cost, nil
 	}
 	return 0, fmt.Errorf("medicine molecule is unreachable from e")

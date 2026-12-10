@@ -18,99 +18,126 @@ type terminalDirectory struct {
 	size     int64
 }
 
+type terminalSession struct {
+	directories []terminalDirectory
+	current     int
+	listing     bool
+}
+
+func newTerminalDirectory(parent int) terminalDirectory {
+	return terminalDirectory{parent: parent, children: make(map[string]int), files: make(map[string]int64)}
+}
+
 func directorySizes(r io.Reader) ([]int64, error) {
 	input, err := puzzleInput(r)
 	if err != nil {
 		return nil, err
 	}
-	directories := []terminalDirectory{{parent: -1, children: make(map[string]int), files: make(map[string]int64)}}
-	current := 0
-	child := func(name string) (int, error) {
-		if name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
-			return 0, fmt.Errorf("invalid directory name")
+	session := terminalSession{directories: []terminalDirectory{newTerminalDirectory(-1)}}
+	for line := range strings.SplitSeq(input, "\n") {
+		if err := session.apply(line); err != nil {
+			return nil, err
 		}
-		if _, ok := directories[current].files[name]; ok {
-			return 0, fmt.Errorf("file/directory conflict")
+	}
+	return session.totalSizes()
+}
+
+func (t *terminalSession) apply(line string) error {
+	if line == "$ ls" {
+		t.listing = true
+		return nil
+	}
+	if name, ok := strings.CutPrefix(line, "$ cd "); ok {
+		t.listing = false
+		return t.cd(name)
+	}
+	if !t.listing {
+		return fmt.Errorf("listing outside ls")
+	}
+	if name, ok := strings.CutPrefix(line, "dir "); ok {
+		_, err := t.child(name)
+		return err
+	}
+	return t.addFile(line)
+}
+
+func (t *terminalSession) cd(name string) error {
+	switch name {
+	case "/":
+		t.current = 0
+	case "..":
+		if t.directories[t.current].parent < 0 {
+			return fmt.Errorf("cd above root")
 		}
-		if index, ok := directories[current].children[name]; ok {
-			return index, nil
+		t.current = t.directories[t.current].parent
+	default:
+		next, err := t.child(name)
+		if err != nil {
+			return err
 		}
-		index := len(directories)
-		directories[current].children[name] = index
-		directories = append(directories, terminalDirectory{parent: current, children: make(map[string]int), files: make(map[string]int64)})
+		t.current = next
+	}
+	return nil
+}
+
+func (t *terminalSession) child(name string) (int, error) {
+	if name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
+		return 0, fmt.Errorf("invalid directory name")
+	}
+	if _, ok := t.directories[t.current].files[name]; ok {
+		return 0, fmt.Errorf("file/directory conflict")
+	}
+	if index, ok := t.directories[t.current].children[name]; ok {
 		return index, nil
 	}
-	listing := false
-	for line := range strings.SplitSeq(input, "\n") {
-		switch {
-		case line == "$ ls":
-			listing = true
-		case strings.HasPrefix(line, "$ cd "):
-			listing = false
-			name := strings.TrimPrefix(line, "$ cd ")
-			switch name {
-			case "/":
-				current = 0
-			case "..":
-				if directories[current].parent < 0 {
-					return nil, fmt.Errorf("cd above root")
-				}
-				current = directories[current].parent
-			default:
-				next, err := child(name)
-				if err != nil {
-					return nil, err
-				}
-				current = next
-			}
-		default:
-			if !listing {
-				return nil, fmt.Errorf("listing outside ls")
-			}
-			if name, ok := strings.CutPrefix(line, "dir "); ok {
-				if _, err := child(name); err != nil {
-					return nil, err
-				}
-				continue
-			}
-			sizeText, name, ok := strings.Cut(line, " ")
-			if !ok || name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
-				return nil, fmt.Errorf("invalid file listing")
-			}
-			size, err := convert.ScanNumber[int64]([]byte(sizeText))
-			if err != nil {
-				return nil, err
-			}
-			if size < 0 {
-				return nil, fmt.Errorf("negative file size")
-			}
-			if _, ok := directories[current].children[name]; ok {
-				return nil, fmt.Errorf("file/directory conflict")
-			}
-			if previous, ok := directories[current].files[name]; ok {
-				if previous != size {
-					return nil, fmt.Errorf("conflicting file sizes")
-				}
-				continue
-			}
-			total, ok := xmath.CheckedAdd(directories[current].size, size)
-			if !ok {
-				return nil, fmt.Errorf("directory size overflows")
-			}
-			directories[current].size = total
-			directories[current].files[name] = size
-		}
+	index := len(t.directories)
+	t.directories[t.current].children[name] = index
+	t.directories = append(t.directories, newTerminalDirectory(t.current))
+	return index, nil
+}
+
+func (t *terminalSession) addFile(line string) error {
+	sizeText, name, ok := strings.Cut(line, " ")
+	if !ok || name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
+		return fmt.Errorf("invalid file listing")
 	}
-	sizes := make([]int64, len(directories))
-	for i := len(directories) - 1; i >= 0; i-- {
-		size := directories[i].size
+	size, err := convert.ScanNumber[int64]([]byte(sizeText))
+	if err != nil {
+		return err
+	}
+	if size < 0 {
+		return fmt.Errorf("negative file size")
+	}
+	dir := &t.directories[t.current]
+	if _, ok := dir.children[name]; ok {
+		return fmt.Errorf("file/directory conflict")
+	}
+	if previous, ok := dir.files[name]; ok {
+		if previous != size {
+			return fmt.Errorf("conflicting file sizes")
+		}
+		return nil
+	}
+	total, ok := xmath.CheckedAdd(dir.size, size)
+	if !ok {
+		return fmt.Errorf("directory size overflows")
+	}
+	dir.size = total
+	dir.files[name] = size
+	return nil
+}
+
+func (t *terminalSession) totalSizes() ([]int64, error) {
+	sizes := make([]int64, len(t.directories))
+	for i := len(t.directories) - 1; i >= 0; i-- {
+		size := t.directories[i].size
 		sizes[i] = size
-		if parent := directories[i].parent; parent >= 0 {
-			total, ok := xmath.CheckedAdd(directories[parent].size, size)
+		if parent := t.directories[i].parent; parent >= 0 {
+			total, ok := xmath.CheckedAdd(t.directories[parent].size, size)
 			if !ok {
 				return nil, fmt.Errorf("directory size overflows")
 			}
-			directories[parent].size = total
+			t.directories[parent].size = total
 		}
 	}
 	return sizes, nil

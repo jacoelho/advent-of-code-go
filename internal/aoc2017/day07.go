@@ -130,6 +130,86 @@ func (tower programTower) balancedCorrections(current string, delta int) (int, i
 	}
 }
 
+func (tower programTower) uniqueCorrection(current string, expected int) (int, error) {
+	weight, count := tower.balancedCorrections(current, expected-tower.totals[current])
+	if count != 1 {
+		return 0, fmt.Errorf("no unique nonnegative correction below %q", current)
+	}
+	return weight, nil
+}
+
+func (tower programTower) majorityChildTotal(current string, children []string) (int, bool, error) {
+	groups := make(map[int][]string)
+	for _, child := range children {
+		groups[tower.totals[child]] = append(groups[tower.totals[child]], child)
+	}
+	if len(groups) != 2 {
+		return 0, false, fmt.Errorf("ambiguous child weights at %q", current)
+	}
+	var wanted int
+	known := false
+	for weight, members := range groups {
+		if len(members) > 1 {
+			if known {
+				return 0, false, fmt.Errorf("multiple unbalanced children at %q", current)
+			}
+			wanted, known = weight, true
+		}
+	}
+	return wanted, known, nil
+}
+
+func (tower programTower) expectedChildTotal(current string, expected int) (int, error) {
+	program := tower.programs[current]
+	// The parent's expected total can distinguish two unequal child weights.
+	if (expected-program.weight)%len(program.children) != 0 {
+		return 0, fmt.Errorf("ambiguous correction at %q", current)
+	}
+	return (expected - program.weight) / len(program.children), nil
+}
+
+func (tower programTower) pairCorrection(current string) (wanted, weight int, corrected bool, err error) {
+	program := tower.programs[current]
+	left, right := program.children[0], program.children[1]
+	switch {
+	case tower.balanced[left] && tower.balanced[right]:
+		delta := tower.totals[right] - tower.totals[left]
+		leftWeight, leftCount := tower.balancedCorrections(left, delta)
+		rightWeight, rightCount := tower.balancedCorrections(right, -delta)
+		if leftCount+rightCount != 1 {
+			return 0, 0, false, fmt.Errorf("no unique nonnegative correction below %q", current)
+		}
+		if leftCount == 1 {
+			return 0, leftWeight, true, nil
+		}
+		return 0, rightWeight, true, nil
+	case !tower.balanced[left] && !tower.balanced[right]:
+		return 0, 0, false, fmt.Errorf("multiple unbalanced children at %q", current)
+	case tower.balanced[right]:
+		return tower.totals[right], 0, false, nil
+	default:
+		return tower.totals[left], 0, false, nil
+	}
+}
+
+func (tower programTower) unbalancedChild(current string, wanted int) (string, error) {
+	wrong := ""
+	for _, child := range tower.programs[current].children {
+		if tower.totals[child] != wanted {
+			if wrong != "" {
+				return "", fmt.Errorf("multiple unbalanced children at %q", current)
+			}
+			wrong = child
+		} else if !tower.balanced[child] {
+			return "", fmt.Errorf("multiple unbalanced children at %q", current)
+		}
+	}
+	if wrong == "" {
+		return "", fmt.Errorf("no unbalanced child at %q", current)
+	}
+	return wrong, nil
+}
+
 func (tower programTower) correctedWeight() (int, error) {
 	current := tower.root
 	var expected *int
@@ -139,11 +219,7 @@ func (tower programTower) correctedWeight() (int, error) {
 			if expected == nil {
 				return 0, fmt.Errorf("tower is already balanced")
 			}
-			weight, count := tower.balancedCorrections(current, *expected-tower.totals[current])
-			if count != 1 {
-				return 0, fmt.Errorf("no unique nonnegative correction below %q", current)
-			}
-			return weight, nil
+			return tower.uniqueCorrection(current, *expected)
 		}
 		if len(program.children) == 1 {
 			if expected != nil {
@@ -153,69 +229,29 @@ func (tower programTower) correctedWeight() (int, error) {
 			continue
 		}
 
-		groups := make(map[int][]string)
-		for _, child := range program.children {
-			groups[tower.totals[child]] = append(groups[tower.totals[child]], child)
+		wanted, known, err := tower.majorityChildTotal(current, program.children)
+		if err != nil {
+			return 0, err
 		}
-		if len(groups) != 2 {
-			return 0, fmt.Errorf("ambiguous child weights at %q", current)
-		}
-		var wanted int
-		known := false
-		for weight, children := range groups {
-			if len(children) > 1 {
-				if known {
-					return 0, fmt.Errorf("multiple unbalanced children at %q", current)
-				}
-				wanted, known = weight, true
+		switch {
+		case known:
+		case expected != nil:
+			if wanted, err = tower.expectedChildTotal(current, *expected); err != nil {
+				return 0, err
 			}
-		}
-		if !known {
-			if expected != nil {
-				// The parent's expected total can distinguish two unequal child weights.
-				if (*expected-program.weight)%len(program.children) != 0 {
-					return 0, fmt.Errorf("ambiguous correction at %q", current)
-				}
-				wanted = (*expected - program.weight) / len(program.children)
-			} else {
-				left, right := program.children[0], program.children[1]
-				if tower.balanced[left] && tower.balanced[right] {
-					delta := tower.totals[right] - tower.totals[left]
-					leftWeight, leftCount := tower.balancedCorrections(left, delta)
-					rightWeight, rightCount := tower.balancedCorrections(right, -delta)
-					if leftCount+rightCount != 1 {
-						return 0, fmt.Errorf("no unique nonnegative correction below %q", current)
-					}
-					if leftCount == 1 {
-						return leftWeight, nil
-					}
-					return rightWeight, nil
-				}
-				if !tower.balanced[left] && !tower.balanced[right] {
-					return 0, fmt.Errorf("multiple unbalanced children at %q", current)
-				}
-				wanted = tower.totals[left]
-				if tower.balanced[right] {
-					wanted = tower.totals[right]
-				}
+		default:
+			var weight int
+			var corrected bool
+			if wanted, weight, corrected, err = tower.pairCorrection(current); err != nil || corrected {
+				return weight, err
 			}
 		}
 		if expected != nil && program.weight+wanted*len(program.children) != *expected {
 			return 0, fmt.Errorf("inconsistent correction at %q", current)
 		}
-		wrong := ""
-		for _, child := range program.children {
-			if tower.totals[child] != wanted {
-				if wrong != "" {
-					return 0, fmt.Errorf("multiple unbalanced children at %q", current)
-				}
-				wrong = child
-			} else if !tower.balanced[child] {
-				return 0, fmt.Errorf("multiple unbalanced children at %q", current)
-			}
-		}
-		if wrong == "" {
-			return 0, fmt.Errorf("no unbalanced child at %q", current)
+		wrong, err := tower.unbalancedChild(current, wanted)
+		if err != nil {
+			return 0, err
 		}
 		current, expected = wrong, new(wanted)
 	}

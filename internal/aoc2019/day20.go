@@ -48,7 +48,42 @@ func (g donutGrid) at(x, y int) byte {
 
 func isLabel(c byte) bool { return c >= 'A' && c <= 'Z' }
 
+type donutPortal struct {
+	label string
+	x, y  int
+	outer bool
+}
+
+type donutBounds struct {
+	minX, minY, maxX, maxY int
+}
+
+func (b donutBounds) onRim(x, y int) bool {
+	return x == b.minX || x == b.maxX || y == b.minY || y == b.maxY
+}
+
 func parseDonutMaze(r io.Reader) (donutMaze, error) {
+	g, err := readDonutGrid(r)
+	if err != nil {
+		return donutMaze{}, err
+	}
+	bounds, err := g.bounds()
+	if err != nil {
+		return donutMaze{}, err
+	}
+	portals, err := g.portals(bounds)
+	if err != nil {
+		return donutMaze{}, err
+	}
+	maze, cells, err := linkPortals(portals)
+	if err != nil {
+		return donutMaze{}, err
+	}
+	maze.connect(g, cells)
+	return maze, nil
+}
+
+func readDonutGrid(r io.Reader) (donutGrid, error) {
 	s := scanner.NewScanner(r, func(line []byte) ([]byte, error) {
 		for x, c := range line {
 			if c != ' ' && c != '#' && c != '.' && !isLabel(c) {
@@ -61,34 +96,33 @@ func parseDonutMaze(r io.Reader) (donutMaze, error) {
 	for line := range s.Values() {
 		g.lines = append(g.lines, line)
 	}
-	if err := s.Err(); err != nil {
-		return donutMaze{}, err
-	}
+	return g, s.Err()
+}
 
-	minX, minY, maxX, maxY := -1, -1, -1, -1
+func (g donutGrid) bounds() (donutBounds, error) {
+	b := donutBounds{minX: -1, minY: -1, maxX: -1, maxY: -1}
 	for y, line := range g.lines {
 		for x, c := range line {
-			if c == '#' || c == '.' {
-				if minX < 0 || x < minX {
-					minX = x
-				}
-				if minY < 0 {
-					minY = y
-				}
-				maxX, maxY = max(maxX, x), y
+			if c != '#' && c != '.' {
+				continue
 			}
+			if b.minX < 0 || x < b.minX {
+				b.minX = x
+			}
+			if b.minY < 0 {
+				b.minY = y
+			}
+			b.maxX, b.maxY = max(b.maxX, x), y
 		}
 	}
-	if minX < 0 {
-		return donutMaze{}, fmt.Errorf("maze has no walls or passages")
+	if b.minX < 0 {
+		return donutBounds{}, fmt.Errorf("maze has no walls or passages")
 	}
+	return b, nil
+}
 
-	type portal struct {
-		label string
-		x, y  int
-		outer bool
-	}
-	var portals []portal
+func (g donutGrid) portals(b donutBounds) ([]donutPortal, error) {
+	var portals []donutPortal
 	letters := 0
 	for y, line := range g.lines {
 		for x, c := range line {
@@ -99,35 +133,47 @@ func parseDonutMaze(r io.Reader) (donutMaze, error) {
 			// A label reads left to right or top to bottom; its passage sits just
 			// before the first letter or just after the second.
 			for _, d := range [][2]int{{1, 0}, {0, 1}} {
-				second := g.at(x+d[0], y+d[1])
-				if !isLabel(second) {
-					continue
+				p, ok, err := g.portalAt(x, y, d, b)
+				if err != nil {
+					return nil, err
 				}
-				label := string([]byte{c, second})
-				var found []portal
-				for _, p := range [][2]int{{x - d[0], y - d[1]}, {x + 2*d[0], y + 2*d[1]}} {
-					if g.at(p[0], p[1]) == '.' {
-						outer := p[0] == minX || p[0] == maxX || p[1] == minY || p[1] == maxY
-						found = append(found, portal{label: label, x: p[0], y: p[1], outer: outer})
-					}
+				if ok {
+					portals = append(portals, p)
 				}
-				if len(found) != 1 {
-					return donutMaze{}, fmt.Errorf("label %s at (%d,%d) needs exactly one adjacent passage", label, x, y)
-				}
-				portals = append(portals, found[0])
 			}
 		}
 	}
 	if letters != 2*len(portals) {
-		return donutMaze{}, fmt.Errorf("maze has %d label letters, want two per label", letters)
+		return nil, fmt.Errorf("maze has %d label letters, want two per label", letters)
 	}
+	return portals, nil
+}
 
+func (g donutGrid) portalAt(x, y int, d [2]int, b donutBounds) (donutPortal, bool, error) {
+	second := g.at(x+d[0], y+d[1])
+	if !isLabel(second) {
+		return donutPortal{}, false, nil
+	}
+	label := string([]byte{g.at(x, y), second})
+	var found []donutPortal
+	for _, p := range [][2]int{{x - d[0], y - d[1]}, {x + 2*d[0], y + 2*d[1]}} {
+		if g.at(p[0], p[1]) == '.' {
+			found = append(found, donutPortal{label: label, x: p[0], y: p[1], outer: b.onRim(p[0], p[1])})
+		}
+	}
+	if len(found) != 1 {
+		return donutPortal{}, false, fmt.Errorf("label %s at (%d,%d) needs exactly one adjacent passage", label, x, y)
+	}
+	return found[0], true, nil
+}
+
+func linkPortals(portals []donutPortal) (donutMaze, map[[2]int]int, error) {
 	maze := donutMaze{nodes: []donutNode{{label: "AA", partner: -1}, {label: "ZZ", partner: -1}}}
 	cells := map[[2]int]int{}
 	byLabel := map[string]int{}
 	for _, p := range portals {
 		if _, taken := cells[[2]int{p.x, p.y}]; taken {
-			return donutMaze{}, fmt.Errorf("passage (%d,%d) has more than one label", p.x, p.y)
+			return donutMaze{}, nil, fmt.Errorf("passage (%d,%d) has more than one label", p.x, p.y)
 		}
 		index := len(maze.nodes)
 		switch p.label {
@@ -138,7 +184,7 @@ func parseDonutMaze(r io.Reader) (donutMaze, error) {
 		}
 		if index < len(maze.nodes) {
 			if _, dup := byLabel[p.label]; dup {
-				return donutMaze{}, fmt.Errorf("label %s appears more than once", p.label)
+				return donutMaze{}, nil, fmt.Errorf("label %s appears more than once", p.label)
 			}
 			byLabel[p.label] = index
 			cells[[2]int{p.x, p.y}] = index
@@ -152,26 +198,29 @@ func parseDonutMaze(r io.Reader) (donutMaze, error) {
 			continue
 		}
 		if maze.nodes[other].partner >= 0 {
-			return donutMaze{}, fmt.Errorf("portal %s appears more than twice", p.label)
+			return donutMaze{}, nil, fmt.Errorf("portal %s appears more than twice", p.label)
 		}
 		if maze.nodes[other].outer == p.outer {
-			return donutMaze{}, fmt.Errorf("portal %s needs one outer and one inner end", p.label)
+			return donutMaze{}, nil, fmt.Errorf("portal %s needs one outer and one inner end", p.label)
 		}
 		maze.nodes[other].partner = index
 		maze.nodes[index].partner = other
 	}
 	for _, label := range []string{"AA", "ZZ"} {
 		if _, ok := byLabel[label]; !ok {
-			return donutMaze{}, fmt.Errorf("maze has no %s", label)
+			return donutMaze{}, nil, fmt.Errorf("maze has no %s", label)
 		}
 	}
 	for _, node := range maze.nodes[2:] {
 		if node.partner < 0 {
-			return donutMaze{}, fmt.Errorf("portal %s has only one end", node.label)
+			return donutMaze{}, nil, fmt.Errorf("portal %s has only one end", node.label)
 		}
 	}
+	return maze, cells, nil
+}
 
-	positions := make([][2]int, len(maze.nodes))
+func (m *donutMaze) connect(g donutGrid, cells map[[2]int]int) {
+	positions := make([][2]int, len(m.nodes))
 	for cell, index := range cells {
 		positions[index] = cell
 	}
@@ -188,18 +237,17 @@ func parseDonutMaze(r io.Reader) (donutMaze, error) {
 				distance[next] = distance[at] + 1
 				queue = append(queue, next)
 				if target, ok := cells[next]; ok {
-					maze.nodes[source].edges = append(maze.nodes[source].edges, donutEdge{to: target, distance: distance[next]})
+					m.nodes[source].edges = append(m.nodes[source].edges, donutEdge{to: target, distance: distance[next]})
 				}
 			}
 		}
 	}
-	return maze, nil
 }
 
 // shortestPath returns the fewest steps from AA to ZZ. In a recursive maze an
 // inner portal leads one level deeper and an outer portal one level up; outer
 // portals are walls at the outermost level, and ZZ counts only there.
-func (m donutMaze) shortestPath(recursive bool) (int, error) {
+func (m *donutMaze) shortestPath(recursive bool) (int, error) {
 	type state struct{ node, level int }
 	type visit struct {
 		state

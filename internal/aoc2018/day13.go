@@ -21,9 +21,18 @@ const (
 	lastCartStanding
 )
 
-func mineCarts(r io.Reader, goal cartGoal) (string, error) {
+type mineTracks [][]byte
+
+func (tracks mineTracks) at(p trackPosition) byte {
+	if p.y < 0 || p.y >= len(tracks) || p.x < 0 || p.x >= len(tracks[p.y]) {
+		return ' '
+	}
+	return tracks[p.y][p.x]
+}
+
+func parseMineTracks(r io.Reader) (mineTracks, []mineCart, error) {
 	// Rows keep their own lengths because trailing spaces may be trimmed.
-	var tracks [][]byte
+	var tracks mineTracks
 	var carts []mineCart
 	s := bufio.NewScanner(r)
 	for s.Scan() {
@@ -42,7 +51,7 @@ func mineCarts(r io.Reader, goal cartGoal) (string, error) {
 				direction, row[x] = 3, '-'
 			case ' ', '-', '|', '/', '\\', '+':
 			default:
-				return "", fmt.Errorf("invalid track cell %q", cell)
+				return nil, nil, fmt.Errorf("invalid track cell %q", cell)
 			}
 			if direction >= 0 {
 				carts = append(carts, mineCart{position: position, direction: direction, alive: true})
@@ -51,18 +60,55 @@ func mineCarts(r io.Reader, goal cartGoal) (string, error) {
 		tracks = append(tracks, row)
 	}
 	if err := s.Err(); err != nil {
-		return "", err
+		return nil, nil, err
 	}
 	if len(carts) == 0 {
-		return "", fmt.Errorf("track has no carts")
+		return nil, nil, fmt.Errorf("track has no carts")
 	}
-	track := func(p trackPosition) byte {
-		if p.y < 0 || p.y >= len(tracks) || p.x < 0 || p.x >= len(tracks[p.y]) {
-			return ' '
-		}
-		return tracks[p.y][p.x]
-	}
+	return tracks, carts, nil
+}
 
+func (cart *mineCart) follow(cell byte) error {
+	switch cell {
+	case ' ':
+		return fmt.Errorf("cart left the track at %d,%d", cart.position.x, cart.position.y)
+	case '/':
+		cart.direction ^= 1
+	case '\\':
+		cart.direction ^= 3
+	case '+':
+		cart.direction = (cart.direction + cart.turn + 3) % 4
+		cart.turn = (cart.turn + 1) % 3
+	case '-':
+		if cart.direction%2 == 0 {
+			return fmt.Errorf("vertical cart entered horizontal track")
+		}
+	case '|':
+		if cart.direction%2 != 0 {
+			return fmt.Errorf("horizontal cart entered vertical track")
+		}
+	}
+	return nil
+}
+
+func cartTickOrder(order []int, carts []mineCart) []int {
+	order = order[:0]
+	for id, cart := range carts {
+		if cart.alive {
+			order = append(order, id)
+		}
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		return cmp.Or(cmp.Compare(carts[a].position.y, carts[b].position.y), cmp.Compare(carts[a].position.x, carts[b].position.x))
+	})
+	return order
+}
+
+func mineCarts(r io.Reader, goal cartGoal) (string, error) {
+	tracks, carts, err := parseMineTracks(r)
+	if err != nil {
+		return "", err
+	}
 	occupied := make(map[trackPosition]int)
 	for id, cart := range carts {
 		occupied[cart.position] = id
@@ -82,15 +128,7 @@ func mineCarts(r io.Reader, goal cartGoal) (string, error) {
 			}
 		}
 
-		order = order[:0]
-		for id, cart := range carts {
-			if cart.alive {
-				order = append(order, id)
-			}
-		}
-		slices.SortFunc(order, func(a, b int) int {
-			return cmp.Or(cmp.Compare(carts[a].position.y, carts[b].position.y), cmp.Compare(carts[a].position.x, carts[b].position.x))
-		})
+		order = cartTickOrder(order, carts)
 		for _, id := range order {
 			cart := &carts[id]
 			if !cart.alive {
@@ -108,24 +146,8 @@ func mineCarts(r io.Reader, goal cartGoal) (string, error) {
 				}
 				continue
 			}
-			switch track(cart.position) {
-			case ' ':
-				return "", fmt.Errorf("cart left the track at %d,%d", cart.position.x, cart.position.y)
-			case '/':
-				cart.direction ^= 1
-			case '\\':
-				cart.direction ^= 3
-			case '+':
-				cart.direction = (cart.direction + cart.turn + 3) % 4
-				cart.turn = (cart.turn + 1) % 3
-			case '-':
-				if cart.direction%2 == 0 {
-					return "", fmt.Errorf("vertical cart entered horizontal track")
-				}
-			case '|':
-				if cart.direction%2 != 0 {
-					return "", fmt.Errorf("horizontal cart entered vertical track")
-				}
+			if err := cart.follow(tracks.at(cart.position)); err != nil {
+				return "", err
 			}
 			occupied[cart.position] = id
 		}

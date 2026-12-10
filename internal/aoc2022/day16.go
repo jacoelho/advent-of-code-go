@@ -109,7 +109,7 @@ func valveScores(r io.Reader, minutes int) (map[uint64]int64, error) {
 		for next, valve := range useful {
 			bit := uint64(1) << next
 			distance := distances[current.from][next]
-			remaining := int(current.time) - distance - 1
+			remaining := current.time - distance - 1
 			if current.opened&bit != 0 || distance < 0 || remaining <= 0 {
 				continue
 			}

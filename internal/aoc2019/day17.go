@@ -186,7 +186,7 @@ func compressPath(path []string) (movementProgram, error) {
 			return movementProgram{}, fmt.Errorf("invalid movement turn %q", path[i])
 		}
 		count := path[i+1]
-		if len(count) == 0 || len(count)+2 > lineLimit || count[0] < '0' || count[0] > '9' {
+		if count == "" || len(count)+2 > lineLimit || count[0] < '0' || count[0] > '9' {
 			return movementProgram{}, fmt.Errorf("invalid movement count %q", count)
 		}
 		steps, err := convert.ScanNumber[int]([]byte(count))

@@ -40,7 +40,7 @@ type Pair[E, T any] struct {
 // rather than only adjacent pairs.
 func Pairwise[Slice ~[]E, E any](s Slice) iter.Seq[Pair[E, E]] {
 	return func(yield func(Pair[E, E]) bool) {
-		for i := 0; i < len(s); i++ {
+		for i := range len(s) {
 			for j := i + 1; j < len(s); j++ {
 				if !yield(Pair[E, E]{s[i], s[j]}) {
 					return
@@ -113,7 +113,7 @@ func SubSlices[Slice ~[]E, E any](s Slice, n int) []Slice {
 // k > len(s). Equal input values can produce duplicate combinations.
 func Combinations[Slice ~[]E, E any](s Slice, k int) iter.Seq[Slice] {
 	if k > len(s) || k < 0 {
-		return func(yield func(Slice) bool) {}
+		return func(func(Slice) bool) {}
 	}
 	if k == 0 {
 		return func(yield func(Slice) bool) {

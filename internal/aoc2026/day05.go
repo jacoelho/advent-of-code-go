@@ -34,21 +34,21 @@ func (d microwaveDisplay) backspace() microwaveDisplay {
 
 func (d microwaveDisplay) octal() microwaveDisplay {
 	var octal microwaveDisplay
-	for place := microwaveDisplay(1); d > 0; place, d = place*10, d/8 {
-		octal += d % 8 * place
+	for place, rest := microwaveDisplay(1), d; rest > 0; place, rest = place*10, rest/8 {
+		octal += rest % 8 * place
 	}
 	return octal
 }
 
 func (d microwaveDisplay) replaceDigit(from, to microwaveDisplay) microwaveDisplay {
 	var replaced microwaveDisplay
-	for place := microwaveDisplay(1); ; place *= 10 {
-		digit := d % 10
+	for place, rest := microwaveDisplay(1), d; ; place *= 10 {
+		digit := rest % 10
 		if digit == from {
 			digit = to
 		}
 		replaced += digit * place
-		if d /= 10; d == 0 {
+		if rest /= 10; rest == 0 {
 			return replaced
 		}
 	}

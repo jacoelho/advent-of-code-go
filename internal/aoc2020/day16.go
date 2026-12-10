@@ -42,7 +42,7 @@ func parseTicketNotes(r io.Reader) (ticketNotes, error) {
 		return ticketNotes{}, fmt.Errorf("expected rules, your ticket, and nearby tickets")
 	}
 
-	pattern := regexp.MustCompile(`^([a-z ]+): ([0-9]+)-([0-9]+) or ([0-9]+)-([0-9]+)$`)
+	pattern := regexp.MustCompile(`^([a-z ]+): (\d+)-(\d+) or (\d+)-(\d+)$`)
 	var notes ticketNotes
 	names := make(map[string]bool)
 	for _, line := range sections[0] {

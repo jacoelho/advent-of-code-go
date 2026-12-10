@@ -61,7 +61,7 @@ func decompressedLength(r io.Reader, version compressionVersion) (string, error)
 		widthText, repeatText, ok := bytes.Cut(data[position+1:closing], []byte("x"))
 		width, widthErr := convert.ScanNumber[int](widthText)
 		repeat, repeatErr := convert.ScanNumber[int](repeatText)
-		if !ok || widthErr != nil || repeatErr != nil || width < 0 || repeat < 0 || width > current.end-closing-1 {
+		if !ok || widthErr != nil || repeatErr != nil || width < 0 || repeat < 0 || width >= current.end-closing {
 			return "", fmt.Errorf("invalid marker at byte %d", position)
 		}
 		position = closing + 1

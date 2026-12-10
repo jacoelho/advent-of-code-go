@@ -43,7 +43,7 @@ var (
 #....#.#####...####..######.#.......###.#.#....#..###...#....#.######.#....#.#......#....#.#....#.######`)
 )
 
-// maxGlyphWidth keeps a glyph's pixels and width within one uint64 key.
+// maxGlyphWidth keeps a glyph's pixels and leading bit within one uint64 key.
 const maxGlyphWidth = 6
 
 // font maps each letter's glyph, cropped to its lit columns, to the letter.
@@ -65,10 +65,10 @@ func newFont(letters, drawing string) font {
 	return f
 }
 
-// glyphKey packs the pixels of columns [start, end) row by row, above the
-// glyph width.
+// glyphKey packs the pixels of columns [start, end) row by row below a leading
+// 1 bit, so glyphs of different widths get different keys.
 func glyphKey(rows []string, start, end int) uint64 {
-	key := uint64(end - start)
+	key := uint64(1)
 	for _, row := range rows {
 		for x := start; x < end; x++ {
 			key <<= 1

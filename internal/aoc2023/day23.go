@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 )
@@ -54,7 +55,7 @@ func (t trailMap) open(x, y int) bool {
 
 // neighbors appends the cells reachable from x,y in one step.
 func (t trailMap) neighbors(dst [][2]int, x, y int, conditions trailConditions) [][2]int {
-	slope := bytes.IndexByte([]byte("^>v<"), t.rows[y][x])
+	slope := strings.IndexByte("^>v<", t.rows[y][x])
 	for direction, step := range trailSteps {
 		if conditions == slipperyTrail && slope >= 0 && direction != slope {
 			continue

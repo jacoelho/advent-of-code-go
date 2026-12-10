@@ -43,7 +43,7 @@ func parseCaveBattle(r io.Reader) (caveBattle, error) {
 		if battle.height == 0 {
 			battle.width = len(line)
 		}
-		if len(line) == 0 || len(line) != battle.width {
+		if line == "" || len(line) != battle.width {
 			return battle, fmt.Errorf("invalid combat map row width")
 		}
 		for _, cell := range []byte(line) {

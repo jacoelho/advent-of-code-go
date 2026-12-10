@@ -146,8 +146,8 @@ func adderFixture(width int, x, y uint64, swaps [][2]string, reversed bool) stri
 }
 
 func TestCircuitAdderTruthTable(t *testing.T) {
-	for x := uint64(0); x < 8; x++ {
-		for y := uint64(0); y < 8; y++ {
+	for x := range uint64(8) {
+		for y := range uint64(8) {
 			got, err := day24p01(strings.NewReader(adderFixture(3, x, y, nil, false)))
 			want := fmt.Sprint(x + y)
 			if err != nil || got != want {
@@ -188,8 +188,8 @@ func TestCircuitRepairedSwapsAdd(t *testing.T) {
 			device.gates[i].output = other
 		}
 	}
-	for x := uint64(0); x < 32; x++ {
-		for y := uint64(0); y < 32; y++ {
+	for x := range uint64(32) {
+		for y := range uint64(32) {
 			for bit := range 5 {
 				device.initial[fmt.Sprintf("x%02d", bit)] = x>>bit&1 != 0
 				device.initial[fmt.Sprintf("y%02d", bit)] = y>>bit&1 != 0

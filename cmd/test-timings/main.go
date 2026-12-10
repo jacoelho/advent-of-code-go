@@ -146,7 +146,7 @@ func discoverAvailableYears() ([]int, error) {
 }
 
 func testCommand(ctx context.Context, year int) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-timeout=3m", fmt.Sprintf("./internal/aoc%d", year))
+	cmd := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-timeout=3m", fmt.Sprintf("./internal/aoc%d", year)) //nolint:gosec // year is an int, so the package argument cannot carry flags or shell syntax
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
 }
@@ -170,7 +170,7 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 		p = p[:remaining]
 		b.overflow = true
 	}
-	_, _ = b.data.Write(p)
+	b.data.Write(p)
 	// Continue draining the pipe so exceeding the limit cannot block the child.
 	return n, nil
 }

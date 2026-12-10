@@ -3,8 +3,6 @@ package xiter
 import (
 	"iter"
 	"slices"
-
-	"github.com/jacoelho/advent-of-code-go/pkg/xconstraints"
 )
 
 // Seq describes a lazy, synchronous traversal. Its zero value is empty.
@@ -144,6 +142,6 @@ func (s Seq[T]) First() (T, bool) {
 }
 
 // SumBy sums f(v) in source order, returning zero when empty.
-func (s Seq[T]) SumBy[N xconstraints.Number](f func(T) N) N {
+func (s Seq[T]) SumBy[N Number](f func(T) N) N {
 	return Sum(s.Map(f).All())
 }

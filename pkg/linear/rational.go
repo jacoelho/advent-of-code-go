@@ -46,22 +46,30 @@ func newFraction(num, den int64) Rat {
 	numerator /= divisor
 	denominator /= divisor
 	negative := (num < 0) != (den < 0)
-	if denominator > math.MaxInt64 || numerator > math.MaxInt64 && !negative {
+	if denominator > math.MaxInt64 {
 		return ratFromOwned(big.NewRat(num, den))
 	}
-	// The negative range includes magnitude 1<<63; converting it already gives MinInt64.
+	if numerator > math.MaxInt64 {
+		if !negative {
+			return ratFromOwned(big.NewRat(num, den))
+		}
+		return Rat{numerator: math.MinInt64, denominator: int64(denominator)}
+	}
 	integer := int64(numerator)
-	if negative && integer != math.MinInt64 {
+	if negative {
 		integer = -integer
 	}
 	return Rat{numerator: integer, denominator: int64(denominator)}
 }
 
 func magnitude(value int64) uint64 {
-	if value < 0 {
-		return uint64(-(value + 1)) + 1
+	if value >= 0 {
+		return uint64(value)
 	}
-	return uint64(value)
+	if value == math.MinInt64 {
+		return 1 << 63
+	}
+	return uint64(-value)
 }
 
 func gcdMagnitudes(a, b uint64) uint64 {
@@ -114,7 +122,7 @@ func (r Rat) commonNumerators(other Rat) (left, right, denominator int64, ok boo
 	if a == b {
 		return r.numerator, other.numerator, a, true
 	}
-	divisor := int64(gcdMagnitudes(uint64(a), uint64(b)))
+	divisor := xmath.GCD(a, b)
 	left, ok = xmath.CheckedMul(r.numerator, b/divisor)
 	if !ok {
 		return 0, 0, 0, false

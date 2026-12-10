@@ -3,6 +3,7 @@ package aoc2022
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
@@ -48,8 +49,8 @@ func day25p01(r io.Reader) (string, error) {
 		digits = digits[:len(digits)-1]
 	}
 	var result strings.Builder
-	for i := len(digits) - 1; i >= 0; i-- {
-		result.WriteByte(digits[i])
+	for _, digit := range slices.Backward(digits) {
+		result.WriteByte(digit)
 	}
 	return result.String(), nil
 }

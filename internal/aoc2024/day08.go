@@ -32,14 +32,14 @@ func parseFrequencyMap(r io.Reader) (frequencyMap, error) {
 		if result.maxY == 0 {
 			result.maxX = len(line)
 		}
-		if len(line) == 0 || len(line) != result.maxX {
+		if line == "" || len(line) != result.maxX {
 			return frequencyMap{}, fmt.Errorf("antenna map row %d has width %d; want nonempty rows of equal width", result.maxY+1, len(line))
 		}
 		for x, v := range line {
 			if v == '.' {
 				continue
 			}
-			if !(v >= 'a' && v <= 'z' || v >= 'A' && v <= 'Z' || v >= '0' && v <= '9') {
+			if (v < 'a' || v > 'z') && (v < 'A' || v > 'Z') && (v < '0' || v > '9') {
 				return frequencyMap{}, fmt.Errorf("antenna map row %d: invalid antenna frequency %q", result.maxY+1, v)
 			}
 			result.antennas[v] = append(

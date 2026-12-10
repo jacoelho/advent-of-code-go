@@ -30,57 +30,66 @@ func parsePackets(r io.Reader) ([]distressPacket, error) {
 			return nil, fmt.Errorf("expected packet pair")
 		}
 		for _, line := range lines {
-			at := 0
-			var parse func() (distressPacket, error)
-			parse = func() (distressPacket, error) {
-				if at >= len(line) {
-					return distressPacket{}, fmt.Errorf("truncated packet %q", line)
-				}
-				if line[at] != '[' {
-					start := at
-					for at < len(line) && line[at] >= '0' && line[at] <= '9' {
-						at++
-					}
-					value, err := convert.ScanNumber[int64]([]byte(line[start:at]))
-					return distressPacket{number: value}, err
-				}
-				result := distressPacket{isList: true}
-				at++
-				if at < len(line) && line[at] == ']' {
-					at++
-					return result, nil
-				}
-				for {
-					child, err := parse()
-					if err != nil {
-						return distressPacket{}, err
-					}
-					result.list = append(result.list, child)
-					if at >= len(line) {
-						return distressPacket{}, fmt.Errorf("unclosed packet")
-					}
-					switch line[at] {
-					case ']':
-						at++
-						return result, nil
-					case ',':
-						at++
-					default:
-						return distressPacket{}, fmt.Errorf("invalid packet delimiter")
-					}
-				}
-			}
-			packet, err := parse()
+			parser := packetParser{line: line}
+			packet, err := parser.parse()
 			if err != nil {
 				return nil, err
 			}
-			if at != len(line) || !packet.isList {
+			if parser.at != len(line) || !packet.isList {
 				return nil, fmt.Errorf("expected complete list packet")
 			}
 			packets = append(packets, packet)
 		}
 	}
 	return packets, nil
+}
+
+type packetParser struct {
+	line string
+	at   int
+}
+
+func (p *packetParser) parse() (distressPacket, error) {
+	if p.at >= len(p.line) {
+		return distressPacket{}, fmt.Errorf("truncated packet %q", p.line)
+	}
+	if p.line[p.at] != '[' {
+		return p.parseNumber()
+	}
+	result := distressPacket{isList: true}
+	p.at++
+	if p.at < len(p.line) && p.line[p.at] == ']' {
+		p.at++
+		return result, nil
+	}
+	for {
+		child, err := p.parse()
+		if err != nil {
+			return distressPacket{}, err
+		}
+		result.list = append(result.list, child)
+		if p.at >= len(p.line) {
+			return distressPacket{}, fmt.Errorf("unclosed packet")
+		}
+		switch p.line[p.at] {
+		case ']':
+			p.at++
+			return result, nil
+		case ',':
+			p.at++
+		default:
+			return distressPacket{}, fmt.Errorf("invalid packet delimiter")
+		}
+	}
+}
+
+func (p *packetParser) parseNumber() (distressPacket, error) {
+	start := p.at
+	for p.at < len(p.line) && p.line[p.at] >= '0' && p.line[p.at] <= '9' {
+		p.at++
+	}
+	value, err := convert.ScanNumber[int64]([]byte(p.line[start:p.at]))
+	return distressPacket{number: value}, err
 }
 
 func comparePackets(a, b distressPacket) int {

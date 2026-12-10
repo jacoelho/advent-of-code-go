@@ -7,8 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 	"golang.org/x/exp/constraints"
+
+	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 )
 
 // Position2D is a point or offset on a two-dimensional integer grid, with Y

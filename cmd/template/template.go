@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"go/format"
@@ -98,9 +99,14 @@ func (d *decimal) UnmarshalText(text []byte) error {
 	return nil
 }
 
-func run(p puzzle) error {
-	dir := filepath.Join("internal", fmt.Sprintf("aoc%d", p.Year))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func run(p puzzle) (err error) {
+	internal, err := os.OpenRoot("internal")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, internal.Close()) }()
+	dir := fmt.Sprintf("aoc%d", p.Year)
+	if err := internal.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
 	base := filepath.Join(dir, "day"+p.PaddedDay())
@@ -116,7 +122,7 @@ func run(p puzzle) error {
 		if err != nil {
 			return err
 		}
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		f, err := internal.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
 			return err
 		}

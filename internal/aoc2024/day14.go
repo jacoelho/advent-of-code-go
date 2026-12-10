@@ -102,7 +102,7 @@ func countQuadrants(
 			quadrant += 2
 		}
 		if position.Y >= verticalSplit {
-			quadrant += 1
+			quadrant++
 		}
 		result[quadrant]++
 	}

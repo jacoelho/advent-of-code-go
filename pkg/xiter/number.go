@@ -1,5 +1,4 @@
-// Package xconstraints defines type constraints for generic numeric code.
-package xconstraints
+package xiter
 
 import "golang.org/x/exp/constraints"
 

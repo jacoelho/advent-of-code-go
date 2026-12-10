@@ -115,7 +115,7 @@ func assertMovementExpansion(t *testing.T, movement movementProgram, path []stri
 		t.Fatalf("invalid main routine %q", movement.main)
 	}
 	for _, function := range movement.functions {
-		if len(function) > 20 || !regexp.MustCompile(`^[LR],[0-9]+(,[LR],[0-9]+)*$`).MatchString(function) {
+		if len(function) > 20 || !regexp.MustCompile(`^[LR],\d+(,[LR],\d+)*$`).MatchString(function) {
 			t.Fatalf("invalid movement function %q", function)
 		}
 		tokens := strings.Split(function, ",")

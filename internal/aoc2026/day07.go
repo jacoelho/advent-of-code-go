@@ -49,7 +49,9 @@ type shovelLexState func(*shovelLexer) shovelLexState
 func lexShovel(line []byte) iter.Seq[shovelToken] {
 	return func(yield func(shovelToken) bool) {
 		l := &shovelLexer{input: line, yield: yield}
-		for state := lexShovelSpace; state != nil; state = state(l) {
+		state := lexShovelSpace
+		for state != nil {
+			state = state(l)
 		}
 	}
 }
@@ -156,7 +158,7 @@ type midpoint struct {
 	a, b string
 }
 
-func (p midpoint) equation(name linear.Var[string], along axis) linear.Equation[string] {
+func (p midpoint) equation(name linear.Var[string], _ axis) linear.Equation[string] {
 	return name.Scale(2).Add(linear.Variable(p.a).Scale(-1)).Add(linear.Variable(p.b).Scale(-1)).Equate(0)
 }
 

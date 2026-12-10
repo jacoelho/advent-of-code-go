@@ -2,7 +2,7 @@ package aoc2017
 
 func knotRound(values []byte, lengths []int, position, skip *int) {
 	for _, length := range lengths {
-		for i := 0; i < length/2; i++ {
+		for i := range length / 2 {
 			left, right := (*position+i)%len(values), (*position+length-1-i)%len(values)
 			values[left], values[right] = values[right], values[left]
 		}

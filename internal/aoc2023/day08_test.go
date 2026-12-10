@@ -153,9 +153,10 @@ func TestNavigationLargeAlignment(t *testing.T) {
 		names := make([]string, length)
 		for i := range names {
 			suffix := "N"
-			if i == 0 {
+			switch i {
+			case 0:
 				suffix = "A"
-			} else if i == length-1 {
+			case length - 1:
 				suffix = "Z"
 			}
 			names[i] = fmt.Sprintf("C%dN%d%s", cycle, i, suffix)

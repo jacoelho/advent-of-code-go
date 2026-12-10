@@ -32,86 +32,109 @@ func parseMonkeys(r io.Reader) ([]monkey, error) {
 	}
 	monkeys := make([]monkey, len(blocks))
 	defined := make([]bool, len(blocks))
-	number := func(text string) (uint64, error) {
-		value, err := convert.ScanNumber[int64]([]byte(text))
-		if err != nil {
-			return 0, err
-		}
-		if value < 0 {
-			return 0, fmt.Errorf("negative monkey value %d", value)
-		}
-		return uint64(value), nil
-	}
 	for _, lines := range blocks {
-		if len(lines) != 6 {
-			return nil, fmt.Errorf("monkey requires six records")
-		}
-		for i := range lines {
-			lines[i] = strings.TrimSpace(lines[i])
-		}
-		header, ok := strings.CutPrefix(lines[0], "Monkey ")
-		if !ok || !strings.HasSuffix(header, ":") {
-			return nil, fmt.Errorf("invalid monkey header")
-		}
-		id, err := number(strings.TrimSuffix(header, ":"))
+		id, m, err := parseMonkey(lines, len(blocks))
 		if err != nil {
 			return nil, err
 		}
-		if id >= uint64(len(blocks)) || defined[id] {
-			return nil, fmt.Errorf("monkey ID %d is out of range or duplicated", id)
+		if defined[id] {
+			return nil, fmt.Errorf("monkey ID %d is duplicated", id)
 		}
 		defined[id] = true
-		m := &monkeys[id]
-		items, ok := strings.CutPrefix(lines[1], "Starting items:")
-		if !ok {
-			return nil, fmt.Errorf("invalid monkey items")
-		}
-		if items = strings.TrimSpace(items); items != "" {
-			for item := range strings.SplitSeq(items, ",") {
-				value, err := number(strings.TrimSpace(item))
-				if err != nil {
-					return nil, err
-				}
-				m.items = append(m.items, value)
-			}
-		}
-		operation, ok := strings.CutPrefix(lines[2], "Operation: new = old ")
-		fields := strings.Fields(operation)
-		if !ok || len(fields) != 2 || (fields[0] != "+" && fields[0] != "*") {
-			return nil, fmt.Errorf("invalid monkey operation")
-		}
-		m.operator = fields[0][0]
-		if fields[1] == "old" {
-			m.squares = true
-		} else {
-			m.operand, err = number(fields[1])
-			if err != nil {
-				return nil, err
-			}
-		}
-		for i, prefix := range []string{"Test: divisible by ", "If true: throw to monkey ", "If false: throw to monkey "} {
-			text, ok := strings.CutPrefix(lines[i+3], prefix)
-			if !ok {
-				return nil, fmt.Errorf("invalid monkey test or target")
-			}
-			value, err := number(text)
-			if err != nil {
-				return nil, err
-			}
-			if i == 0 {
-				if value == 0 {
-					return nil, fmt.Errorf("zero monkey divisor")
-				}
-				m.divisor = value
-			} else {
-				if value >= uint64(len(blocks)) || value == id {
-					return nil, fmt.Errorf("unknown or unsupported self-target monkey")
-				}
-				m.targets[i-1] = int(value)
-			}
-		}
+		monkeys[id] = m
 	}
 	return monkeys, nil
+}
+
+func parseMonkey(lines []string, count int) (int, monkey, error) {
+	var m monkey
+	if len(lines) != 6 {
+		return 0, m, fmt.Errorf("monkey requires six records")
+	}
+	for i := range lines {
+		lines[i] = strings.TrimSpace(lines[i])
+	}
+	header, ok := strings.CutPrefix(lines[0], "Monkey ")
+	if !ok || !strings.HasSuffix(header, ":") {
+		return 0, m, fmt.Errorf("invalid monkey header")
+	}
+	id, err := monkeyNumber(strings.TrimSuffix(header, ":"))
+	if err != nil {
+		return 0, m, err
+	}
+	if id >= uint64(count) {
+		return 0, m, fmt.Errorf("monkey ID %d is out of range", id)
+	}
+	if m.items, err = parseMonkeyItems(lines[1]); err != nil {
+		return 0, m, err
+	}
+	if m.operator, m.squares, m.operand, err = parseMonkeyOperation(lines[2]); err != nil {
+		return 0, m, err
+	}
+	for i, prefix := range []string{"Test: divisible by ", "If true: throw to monkey ", "If false: throw to monkey "} {
+		text, ok := strings.CutPrefix(lines[i+3], prefix)
+		if !ok {
+			return 0, m, fmt.Errorf("invalid monkey test or target")
+		}
+		value, err := monkeyNumber(text)
+		if err != nil {
+			return 0, m, err
+		}
+		switch {
+		case i == 0 && value == 0:
+			return 0, m, fmt.Errorf("zero monkey divisor")
+		case i == 0:
+			m.divisor = value
+		case value >= uint64(count) || value == id:
+			return 0, m, fmt.Errorf("unknown or unsupported self-target monkey")
+		default:
+			m.targets[i-1] = int(value)
+		}
+	}
+	return int(id), m, nil
+}
+
+func parseMonkeyItems(line string) ([]uint64, error) {
+	items, ok := strings.CutPrefix(line, "Starting items:")
+	if !ok {
+		return nil, fmt.Errorf("invalid monkey items")
+	}
+	var values []uint64
+	if items = strings.TrimSpace(items); items == "" {
+		return values, nil
+	}
+	for item := range strings.SplitSeq(items, ",") {
+		value, err := monkeyNumber(strings.TrimSpace(item))
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
+func parseMonkeyOperation(line string) (operator byte, squares bool, operand uint64, err error) {
+	operation, ok := strings.CutPrefix(line, "Operation: new = old ")
+	fields := strings.Fields(operation)
+	if !ok || len(fields) != 2 || (fields[0] != "+" && fields[0] != "*") {
+		return 0, false, 0, fmt.Errorf("invalid monkey operation")
+	}
+	if fields[1] == "old" {
+		return fields[0][0], true, 0, nil
+	}
+	operand, err = monkeyNumber(fields[1])
+	return fields[0][0], false, operand, err
+}
+
+func monkeyNumber(text string) (uint64, error) {
+	value, err := convert.ScanNumber[int64]([]byte(text))
+	if err != nil {
+		return 0, err
+	}
+	if value < 0 {
+		return 0, fmt.Errorf("negative monkey value %d", value)
+	}
+	return uint64(value), nil
 }
 
 func monkeyBusiness(r io.Reader, rounds int, relief bool) (string, error) {

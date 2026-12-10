@@ -161,7 +161,7 @@ func crucibleStepOracle(rows []string, minSteps, maxSteps int) (int, bool) {
 	directions := [][2]int{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}
 	distance := map[state]int{{direction: -1}: 0}
 	// Bellman–Ford relaxes one-cell moves, retaining the full direction/run state.
-	for pass := 0; pass < 4*width*height*maxSteps; pass++ {
+	for range 4 * width * height * maxSteps {
 		next := maps.Clone(distance)
 		changed := false
 		for current, cost := range distance {

@@ -26,7 +26,7 @@ L82`),
 			Want: "3",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 01),
+			Input: aoc.FileInput(t, 2025, 1),
 			Want:  "1055",
 		},
 	}
@@ -49,7 +49,7 @@ L82`),
 			Want: "6",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 01),
+			Input: aoc.FileInput(t, 2025, 1),
 			Want:  "6386",
 		},
 	}
@@ -78,7 +78,7 @@ func TestDialEndingsAndClicks(t *testing.T) {
 }
 
 func TestDialClicksAgainstLiteralRotations(t *testing.T) {
-	for position := int64(0); position < 100; position++ {
+	for position := range int64(100) {
 		for amount := int64(-300); amount <= 300; amount++ {
 			steps, direction := amount, int64(1)
 			if steps < 0 {
@@ -87,9 +87,10 @@ func TestDialClicksAgainstLiteralRotations(t *testing.T) {
 			next, want := position, int64(0)
 			for range steps {
 				next += direction
-				if next == 100 {
+				switch next {
+				case 100:
 					next = 0
-				} else if next == -1 {
+				case -1:
 					next = 99
 				}
 				if next == 0 {

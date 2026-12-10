@@ -99,102 +99,39 @@ type weightedResult[T comparable] struct {
 }
 
 func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], heuristic func(T) int, limits Limits, keep retention) (weightedResult[T], error) {
-	var result weightedResult[T]
 	fail := func(err error) (weightedResult[T], error) { return weightedResult[T]{}, err }
 	if limits.MaxExpanded < 0 || limits.MaxStates < 0 || limits.MaxFrontier < 0 {
 		return fail(fmt.Errorf("search limits must be nonnegative"))
 	}
-	estimate := func(state T) (int, error) {
-		if heuristic == nil {
-			return 0, nil
-		}
-		value := heuristic(state)
-		if value < 0 {
-			return 0, fmt.Errorf("search heuristic must be nonnegative")
-		}
-		return value, nil
-	}
-	score, err := estimate(start)
+	score, err := estimate(heuristic, start)
 	if err != nil {
 		return fail(err)
 	}
-	var frontier collections.RadixHeap[weightedEntry[T]]
-	frontier.Push(score, weightedEntry[T]{state: start})
-	distances := map[T]int{start: 0}
-	switch keep {
-	case onePath:
-		result.previous = make(map[T]T)
-	case optimalStates:
-		result.parents = make(map[T][]T)
+	s := &weightedRun[T]{
+		heuristic: heuristic,
+		limits:    limits,
+		keep:      keep,
+		distances: map[T]int{start: 0},
+		result:    newWeightedResult[T](keep),
 	}
+	s.frontier.Push(score, weightedEntry[T]{state: start})
+	relax := s.relax
 	expanded := 0
-	var current weightedEntry[T]
-	var currentScore int
-	var edgeErr error
-	yieldEdge := func(next T, cost int) bool {
-		if edgeErr != nil {
-			return false
-		}
-		if cost < 0 || keep == optimalStates && cost == 0 {
-			edgeErr = fmt.Errorf("invalid search edge cost %d", cost)
-			return false
-		}
-		if current.cost > math.MaxInt-cost {
-			edgeErr = fmt.Errorf("search path cost overflows int")
-			return false
-		}
-		distance := current.cost + cost
-		previous, exists := distances[next]
-		if exists && distance >= previous {
-			if keep == optimalStates && distance == previous {
-				result.parents[next] = append(result.parents[next], current.state)
-			}
-			return true
-		}
-		remaining, err := estimate(next)
-		if err != nil {
-			edgeErr = err
-			return false
-		}
-		if distance > math.MaxInt-remaining {
-			edgeErr = fmt.Errorf("search priority overflows int")
-			return false
-		}
-		if !exists && limits.MaxStates > 0 && len(distances) == limits.MaxStates {
-			edgeErr = fmt.Errorf("search exceeds %d discovered states", limits.MaxStates)
-			return false
-		}
-		if limits.MaxFrontier > 0 && frontier.Len() == limits.MaxFrontier {
-			edgeErr = fmt.Errorf("search exceeds %d queued entries", limits.MaxFrontier)
-			return false
-		}
-		distances[next] = distance
-		// Pathmax keeps scores from dropping below the current one, as the radix
-		// heap requires; it preserves admissibility for inconsistent heuristics.
-		frontier.Push(max(distance+remaining, currentScore), weightedEntry[T]{state: next, cost: distance})
-		switch keep {
-		case onePath:
-			result.previous[next] = current.state
-		case optimalStates:
-			result.parents[next] = []T{current.state}
-		}
-		return true
-	}
-	for frontier.Len() > 0 {
-		current, currentScore, _ = frontier.Pop()
-		if current.cost != distances[current.state] {
+	for s.frontier.Len() > 0 {
+		s.current, s.currentScore, _ = s.frontier.Pop()
+		if s.current.cost != s.distances[s.current.state] {
 			continue
 		}
-		if result.found && current.cost > result.cost {
+		if s.result.found && s.current.cost > s.result.cost {
 			break // Only the Dijkstra all-optimal-states search continues past a goal.
 		}
-		if goal(current.state) {
-			result.cost, result.found = current.cost, true
+		if goal(s.current.state) {
+			s.result.cost, s.result.found = s.current.cost, true
 			if keep != distanceOnly {
-				result.goals = append(result.goals, current.state)
+				s.result.goals = append(s.result.goals, s.current.state)
 			}
 			if keep != optimalStates {
-				return result, nil
+				return s.result, nil
 			}
 			continue
 		}
@@ -202,14 +139,97 @@ func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], he
 			return fail(fmt.Errorf("search exceeds %d expanded states", limits.MaxExpanded))
 		}
 		expanded++
-		edgeErr = nil
-		err := edges(current.state, yieldEdge)
-		if err != nil {
+		s.edgeErr = nil
+		if err := edges(s.current.state, relax); err != nil {
 			return fail(err)
 		}
-		if edgeErr != nil {
-			return fail(edgeErr)
+		if s.edgeErr != nil {
+			return fail(s.edgeErr)
 		}
 	}
-	return result, nil
+	return s.result, nil
+}
+
+func newWeightedResult[T comparable](keep retention) weightedResult[T] {
+	var result weightedResult[T]
+	switch keep {
+	case distanceOnly:
+	case onePath:
+		result.previous = make(map[T]T)
+	case optimalStates:
+		result.parents = make(map[T][]T)
+	}
+	return result
+}
+
+func estimate[T any](heuristic func(T) int, state T) (int, error) {
+	if heuristic == nil {
+		return 0, nil
+	}
+	value := heuristic(state)
+	if value < 0 {
+		return 0, fmt.Errorf("search heuristic must be nonnegative")
+	}
+	return value, nil
+}
+
+type weightedRun[T comparable] struct {
+	heuristic    func(T) int
+	limits       Limits
+	keep         retention
+	frontier     collections.RadixHeap[weightedEntry[T]]
+	distances    map[T]int
+	result       weightedResult[T]
+	current      weightedEntry[T]
+	currentScore int
+	edgeErr      error
+}
+
+func (s *weightedRun[T]) relax(next T, cost int) bool {
+	if s.edgeErr == nil {
+		s.edgeErr = s.relaxEdge(next, cost)
+	}
+	return s.edgeErr == nil
+}
+
+func (s *weightedRun[T]) relaxEdge(next T, cost int) error {
+	if cost < 0 || s.keep == optimalStates && cost == 0 {
+		return fmt.Errorf("invalid search edge cost %d", cost)
+	}
+	if s.current.cost > math.MaxInt-cost {
+		return fmt.Errorf("search path cost overflows int")
+	}
+	distance := s.current.cost + cost
+	previous, exists := s.distances[next]
+	if exists && distance >= previous {
+		if s.keep == optimalStates && distance == previous {
+			s.result.parents[next] = append(s.result.parents[next], s.current.state)
+		}
+		return nil
+	}
+	remaining, err := estimate(s.heuristic, next)
+	if err != nil {
+		return err
+	}
+	if distance > math.MaxInt-remaining {
+		return fmt.Errorf("search priority overflows int")
+	}
+	if !exists && s.limits.MaxStates > 0 && len(s.distances) == s.limits.MaxStates {
+		return fmt.Errorf("search exceeds %d discovered states", s.limits.MaxStates)
+	}
+	if s.limits.MaxFrontier > 0 && s.frontier.Len() == s.limits.MaxFrontier {
+		return fmt.Errorf("search exceeds %d queued entries", s.limits.MaxFrontier)
+	}
+	s.distances[next] = distance
+	// Pathmax keeps scores from dropping below the current one, as the radix
+	// heap requires; it preserves admissibility for inconsistent heuristics.
+	s.frontier.Push(max(distance+remaining, s.currentScore), weightedEntry[T]{state: next, cost: distance})
+	switch s.keep {
+	case distanceOnly:
+	case onePath:
+		s.result.previous[next] = s.current.state
+	case optimalStates:
+		s.result.parents[next] = []T{s.current.state}
+	}
+	return nil
 }

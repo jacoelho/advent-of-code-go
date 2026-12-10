@@ -1,6 +1,7 @@
 package aoc2026
 
 import (
+	"errors"
 	"io"
 	"iter"
 	"strconv"
@@ -75,7 +76,7 @@ type fleet [maxRobots]tile
 
 var broadcastDirections = grid.OffsetsNeighbours4[int16]()
 
-func (region shelterRegion) minBroadcasts() int {
+func (region shelterRegion) minBroadcasts() (int, error) {
 	robots := region.robots()
 	n := len(robots)
 	var start fleet
@@ -105,21 +106,33 @@ func (region shelterRegion) minBroadcasts() int {
 		return nil
 	}
 
-	broadcasts, _, _ := search.AStarDistance(start, allSheltered, broadcast, farthestFromShelter, search.Limits{})
-	return broadcasts
+	broadcasts, _, err := search.AStarDistance(start, allSheltered, broadcast, farthestFromShelter, search.Limits{})
+	return broadcasts, err
 }
 
-func productOverRegions(r io.Reader, solve func(shelterRegion) int) (string, error) {
+type regionAnswer struct {
+	value int
+	err   error
+}
+
+func productOverRegions(r io.Reader, solve func(shelterRegion) (int, error)) (string, error) {
 	blocks, err := scanner.ReadBlocks(r)
 	product := 1
-	for _, n := range conc.Map(func(block []string) int { return solve(block) }, blocks) {
-		product *= n
+	answers := conc.Map(func(block []string) regionAnswer {
+		value, err := solve(block)
+		return regionAnswer{value: value, err: err}
+	}, blocks)
+	for _, answer := range answers {
+		product *= answer.value
+		err = errors.Join(err, answer.err)
 	}
 	return strconv.Itoa(product), err
 }
 
 func day10p01(r io.Reader) (string, error) {
-	return productOverRegions(r, shelterRegion.minInstructions)
+	return productOverRegions(r, func(region shelterRegion) (int, error) {
+		return region.minInstructions(), nil
+	})
 }
 
 func day10p02(r io.Reader) (string, error) {

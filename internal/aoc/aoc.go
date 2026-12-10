@@ -34,8 +34,8 @@ func Must2[T, V any](t T, v V, err error) (T, V) {
 // TestHelper is the subset of testing.TB that FileInput uses.
 type TestHelper interface {
 	Helper()
-	Cleanup(func())
-	Fatal(...any)
+	Cleanup(f func())
+	Fatal(args ...any)
 }
 
 // FileInput opens ../../inputs/<year>/<day>.txt, with a two-digit day,
@@ -48,7 +48,11 @@ func FileInput(t TestHelper, year, day int) io.Reader {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { f.Close() })
+	t.Cleanup(func() {
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	})
 	return f
 }
 
