@@ -46,11 +46,11 @@ func parseNetworkEntry(line string) (networkEntry, error) {
 	}
 	entry := networkEntry{node: node, dest: [2]string{strings.TrimSpace(destinations[0]), strings.TrimSpace(destinations[1])}}
 	for _, name := range []string{entry.node, entry.dest[0], entry.dest[1]} {
-		if len(name) == 0 {
+		if name == "" {
 			return networkEntry{}, fmt.Errorf("empty network name in %q", line)
 		}
 		for _, c := range name {
-			if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+			if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') {
 				return networkEntry{}, fmt.Errorf("invalid network name %q", name)
 			}
 		}

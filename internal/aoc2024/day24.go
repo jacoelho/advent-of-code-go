@@ -29,7 +29,7 @@ func validLogicWire(name string) bool {
 		return false
 	}
 	for _, c := range name {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return false
 		}
 	}
@@ -110,8 +110,8 @@ func evaluateDevice(device monitoringDevice) (map[string]bool, error) {
 		return nil, fmt.Errorf("circuit dependencies: %w", err)
 	}
 	values := maps.Clone(device.initial)
-	for i := len(order) - 1; i >= 0; i-- {
-		gate := byOutput[order[i]]
+	for _, o := range slices.Backward(order) {
+		gate := byOutput[o]
 		left, right := values[gate.left], values[gate.right]
 		switch gate.operation {
 		case "AND":

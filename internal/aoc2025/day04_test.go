@@ -23,7 +23,7 @@ func Test_day04p01(t *testing.T) {
 			Want: "13",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 04),
+			Input: aoc.FileInput(t, 2025, 4),
 			Want:  "1349",
 		},
 	}
@@ -46,7 +46,7 @@ func Test_day04p02(t *testing.T) {
 			Want: "43",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 04),
+			Input: aoc.FileInput(t, 2025, 4),
 			Want:  "8277",
 		},
 	}

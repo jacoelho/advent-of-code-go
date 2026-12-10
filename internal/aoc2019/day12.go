@@ -85,7 +85,7 @@ func (a *moonAxis) step() {
 // period returns the number of steps until the axis first returns to its
 // starting state. The simulation is reversible, so the starting state is the
 // first to repeat.
-func (a moonAxis) period() int {
+func (a *moonAxis) period() int {
 	current := moonAxis{positions: slices.Clone(a.positions), velocities: slices.Clone(a.velocities)}
 	for steps := 1; ; steps++ {
 		current.step()

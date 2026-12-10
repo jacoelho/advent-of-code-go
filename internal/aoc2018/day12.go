@@ -17,7 +17,7 @@ func plantPots(r io.Reader, generations int64) (string, error) {
 		return "", fmt.Errorf("missing initial plant state")
 	}
 	state, ok := strings.CutPrefix(s.Text(), "initial state: ")
-	if !ok || len(state) == 0 || strings.Trim(state, ".#") != "" {
+	if !ok || state == "" || strings.Trim(state, ".#") != "" {
 		return "", fmt.Errorf("invalid initial plant state")
 	}
 

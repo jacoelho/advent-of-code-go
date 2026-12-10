@@ -7,6 +7,7 @@ import (
 	"iter"
 	"maps"
 	"strconv"
+	"strings"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
@@ -49,7 +50,7 @@ func facilityDistances(r io.Reader) (map[grid.Position2D[int]]int, error) {
 				stack = stack[:len(stack)-1]
 			}
 		default:
-			direction := bytes.IndexByte([]byte("NESW"), token)
+			direction := strings.IndexByte("NESW", token)
 			if direction < 0 {
 				return nil, fmt.Errorf("invalid route token %q", token)
 			}

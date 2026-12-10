@@ -24,7 +24,7 @@ type digInstruction struct {
 
 func parseDigInstruction(line []byte) (digInstruction, error) {
 	parts := strings.Fields(string(line))
-	if len(parts) != 3 || len(parts[0]) != 1 || !strings.Contains("UDLR", parts[0]) {
+	if len(parts) != 3 || len(parts[0]) != 1 || !strings.ContainsAny(parts[0], "UDLR") {
 		return digInstruction{}, fmt.Errorf("invalid dig instruction %q", line)
 	}
 	distance, err := strconv.Atoi(parts[1])

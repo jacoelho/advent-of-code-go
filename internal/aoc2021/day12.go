@@ -79,6 +79,12 @@ func cavePaths(r io.Reader, smallVisitLimit int) (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	parents, endings := exploreCaveVisits(caves, smallVisitLimit)
+	useful, usefulCount := statesReachingEnd(parents, endings)
+	return countCavePaths(parents, endings, useful, usefulCount)
+}
+
+func exploreCaveVisits(caves caveSystem, smallVisitLimit int) ([][]int, []int) {
 	initial := caveVisit{cave: caves.start, doubled: smallVisitLimit == 1}
 	states := []caveVisit{initial}
 	ids := map[caveVisit]int{initial: 0}
@@ -91,20 +97,9 @@ func cavePaths(r io.Reader, smallVisitLimit int) (uint64, error) {
 			continue
 		}
 		for next := range caves.neighbours[current.cave] {
-			if next == caves.start {
+			visit, ok := caves.step(current, next)
+			if !ok {
 				continue
-			}
-			visit := current
-			visit.cave = next
-			if bit := caves.small[next]; bit != 0 {
-				if visit.visited&bit != 0 {
-					if visit.doubled {
-						continue
-					}
-					visit.doubled = true
-				} else {
-					visit.visited |= bit
-				}
 			}
 			target, known := ids[visit]
 			if !known {
@@ -116,9 +111,31 @@ func cavePaths(r io.Reader, smallVisitLimit int) (uint64, error) {
 			parents[target] = append(parents[target], index)
 		}
 	}
+	return parents, endings
+}
 
-	// Only cycles that can still reach end create infinitely many complete routes.
-	useful := make([]bool, len(states))
+func (caves caveSystem) step(current caveVisit, next int) (caveVisit, bool) {
+	if next == caves.start {
+		return caveVisit{}, false
+	}
+	visit := current
+	visit.cave = next
+	bit := caves.small[next]
+	switch {
+	case bit == 0:
+	case visit.visited&bit == 0:
+		visit.visited |= bit
+	case visit.doubled:
+		return caveVisit{}, false
+	default:
+		visit.doubled = true
+	}
+	return visit, true
+}
+
+// Only cycles that can still reach end create infinitely many complete routes.
+func statesReachingEnd(parents [][]int, endings []int) ([]bool, int) {
+	useful := make([]bool, len(parents))
 	queue := append([]int(nil), endings...)
 	for _, ending := range endings {
 		useful[ending] = true
@@ -131,19 +148,23 @@ func cavePaths(r io.Reader, smallVisitLimit int) (uint64, error) {
 			}
 		}
 	}
-	usefulCount := len(queue)
-	pending := make([]int, len(states))
+	return useful, len(queue)
+}
+
+func countCavePaths(parents [][]int, endings []int, useful []bool, usefulCount int) (uint64, error) {
+	pending := make([]int, len(parents))
 	for target, sources := range parents {
-		if useful[target] {
-			for _, source := range sources {
-				if useful[source] {
-					pending[source]++
-				}
+		if !useful[target] {
+			continue
+		}
+		for _, source := range sources {
+			if useful[source] {
+				pending[source]++
 			}
 		}
 	}
-	paths := make([]uint64, len(states))
-	queue = queue[:0]
+	paths := make([]uint64, len(parents))
+	queue := make([]int, 0, usefulCount)
 	for _, ending := range endings {
 		paths[ending] = 1
 		queue = append(queue, ending)

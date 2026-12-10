@@ -11,23 +11,23 @@ test:
 	go test -race -shuffle=on -v ./...
 
 .PHONY: fmt
-fmt:
-	go fmt ./...
+fmt: $(GOBIN)/golangci-lint
+	$(GOBIN)/golangci-lint fmt ./...
 
 .PHONY: ci-tidy
 ci-tidy:
 	go mod tidy
 	git status --porcelain go.mod go.sum || { echo "Please run 'go mod tidy'."; exit 1; }
 
-$(GOBIN)/staticcheck:
-	go install honnef.co/go/tools/cmd/staticcheck@latest
+$(GOBIN)/golangci-lint:
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
 $(GOBIN)/gcassert:
 	go install github.com/jordanlewis/gcassert/cmd/gcassert@latest
 
-.PHONY: staticcheck
-staticcheck: $(GOBIN)/staticcheck
-	$(GOBIN)/staticcheck ./...
+.PHONY: lint
+lint: $(GOBIN)/golangci-lint
+	$(GOBIN)/golangci-lint run ./...
 
 .PHONY: tmpl-%
 tmpl-%:

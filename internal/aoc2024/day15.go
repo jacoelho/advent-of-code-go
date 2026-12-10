@@ -107,24 +107,17 @@ func (w *day15Warehouse) tile(p grid.Position2D[int]) byte {
 func (w *day15Warehouse) push(direction grid.Position2D[int]) {
 	right := grid.Position2D[int]{X: 1}
 	cells := []grid.Position2D[int]{w.robot}
-	enqueue := func(p grid.Position2D[int]) {
-		if !slices.Contains(cells, p) {
-			cells = append(cells, p)
-		}
-	}
 	for i := 0; i < len(cells); i++ {
 		next := cells[i].Add(direction)
 		switch w.tile(next) {
 		case '#':
 			return
 		case 'O':
-			enqueue(next)
+			cells = appendMissing(cells, next)
 		case '[':
-			enqueue(next)
-			enqueue(next.Add(right))
+			cells = appendMissing(cells, next, next.Add(right))
 		case ']':
-			enqueue(next)
-			enqueue(next.Sub(right))
+			cells = appendMissing(cells, next, next.Sub(right))
 		}
 	}
 	// Cells are discovered in order of distance along direction, so moving
@@ -135,6 +128,15 @@ func (w *day15Warehouse) push(direction grid.Position2D[int]) {
 		w.tiles[cell.Y][cell.X] = '.'
 	}
 	w.robot = w.robot.Add(direction)
+}
+
+func appendMissing(cells []grid.Position2D[int], positions ...grid.Position2D[int]) []grid.Position2D[int] {
+	for _, p := range positions {
+		if !slices.Contains(cells, p) {
+			cells = append(cells, p)
+		}
+	}
+	return cells
 }
 
 func day15GPSSum(r io.Reader, transform func(byte) []byte) (string, error) {

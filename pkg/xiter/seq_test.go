@@ -246,7 +246,7 @@ func TestDotProductStopsAtShorterSource(t *testing.T) {
 
 func TestProductIdentityAndFullConsumption(t *testing.T) {
 	type factor int64
-	var product factor = xiter.Product(slices.Values([]factor{-2, 3, 4}))
+	var product = xiter.Product(slices.Values([]factor{-2, 3, 4}))
 	if product != -24 {
 		t.Fatalf("Product = %d, want -24", product)
 	}

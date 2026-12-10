@@ -116,9 +116,10 @@ func (board monkeyMap) password(wrap func(grid.Position2D[int], int) (grid.Posit
 			}
 			position, facing = next, nextFacing
 		}
-		if instruction.turn == 'R' {
+		switch instruction.turn {
+		case 'R':
 			facing = (facing + 1) % 4
-		} else if instruction.turn == 'L' {
+		case 'L':
 			facing = (facing + 3) % 4
 		}
 	}

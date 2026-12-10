@@ -5,6 +5,7 @@ import (
 	"io"
 	"math/big"
 	"math/bits"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -108,8 +109,7 @@ func day14p02(r io.Reader) (string, error) {
 	}
 	var covered []dockingCube
 	total := new(big.Int)
-	for i := len(writes) - 1; i >= 0; i-- {
-		write := writes[i]
+	for _, write := range slices.Backward(writes) {
 		fixed := dockingBits &^ write.floating
 		remaining := []dockingCube{{fixed, (write.address | write.ones) & fixed}}
 		for _, later := range covered {

@@ -1,8 +1,9 @@
 package grid
 
 import (
-	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 	"golang.org/x/exp/constraints"
+
+	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 )
 
 // Position3D is a point or offset in three-dimensional integer space.

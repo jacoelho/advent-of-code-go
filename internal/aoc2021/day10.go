@@ -67,8 +67,8 @@ func day10p02(r io.Reader) (string, error) {
 			continue
 		}
 		var score uint64
-		for i := len(line.unmatched) - 1; i >= 0; i-- {
-			value := uint64(line.unmatched[i] + 1)
+		for _, v := range slices.Backward(line.unmatched) {
+			value := uint64(v + 1)
 			scaled, ok := xmath.CheckedMul(score, 5)
 			if ok {
 				score, ok = xmath.CheckedAdd(scaled, value)

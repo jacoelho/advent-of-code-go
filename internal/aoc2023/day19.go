@@ -72,7 +72,7 @@ func ratingCategory(name string) (int, error) {
 }
 
 func workflowName(name string) bool {
-	if len(name) == 0 {
+	if name == "" {
 		return false
 	}
 	for _, c := range name {

@@ -17,7 +17,6 @@ func Map[In, Out any](f func(In) Out, in []In) []Out {
 	var wg sync.WaitGroup
 	for range min(runtime.GOMAXPROCS(0), len(in)) {
 		wg.Go(func() {
-
 			for {
 				inIdx := int(idx.Add(1) - 1)
 				if inIdx >= len(in) {

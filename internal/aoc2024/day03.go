@@ -10,7 +10,7 @@ import (
 	"github.com/jacoelho/advent-of-code-go/pkg/xiter"
 )
 
-var memoryInstructionPattern = regexp.MustCompile(`do\(\)|don't\(\)|mul\(([0-9]{1,3}),([0-9]{1,3})\)`)
+var memoryInstructionPattern = regexp.MustCompile(`do\(\)|don't\(\)|mul\((\d{1,3}),(\d{1,3})\)`)
 
 type memoryOperation uint8
 

@@ -94,8 +94,8 @@ func TestGardenWallPatterns(t *testing.T) {
 		var input strings.Builder
 		bit := 0
 		for cell := range 9 {
-			switch {
-			case cell == 4:
+			switch cell {
+			case 4:
 				input.WriteByte('S')
 			default:
 				if mask&(1<<bit) != 0 {

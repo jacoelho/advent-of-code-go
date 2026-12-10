@@ -43,11 +43,11 @@ type pulseMessage struct {
 }
 
 func validPulseName(name string) bool {
-	if len(name) == 0 {
+	if name == "" {
 		return false
 	}
 	for _, c := range name {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return false
 		}
 	}
@@ -75,7 +75,7 @@ func parsePulseNetwork(r io.Reader) (*pulseNetwork, error) {
 	})
 	for line := range s.Values() {
 		spec, destinations, ok := strings.Cut(line, " -> ")
-		if !ok || len(spec) == 0 {
+		if !ok || spec == "" {
 			return nil, fmt.Errorf("invalid pulse module %q", line)
 		}
 		name, kind := spec, pulseBroadcaster
@@ -146,6 +146,7 @@ func (n *pulseNetwork) press(observe func(pulseMessage)) {
 		switch module.kind {
 		case pulseSink:
 			continue
+		case pulseBroadcaster:
 		case pulseFlipFlop:
 			if high {
 				continue
@@ -362,11 +363,12 @@ func pulseCutResidues(branch pulseBranch, index int, cut pulseCut) []int {
 		for _, event := range trace.events {
 			if index == cut.branch {
 				high = high || event.depth == cut.depth && event.high
-			} else if event.depth < cut.depth || event.depth == cut.depth && index < cut.branch {
-				high = event.high
-			} else {
+				continue
+			}
+			if event.depth > cut.depth || event.depth == cut.depth && index > cut.branch {
 				break
 			}
+			high = event.high
 		}
 		if high {
 			residues = append(residues, (branch.cycleStart+phase+1)%branch.period)

@@ -30,8 +30,56 @@ type armyGroup struct {
 	weaknesses, immunities   collections.Set[string]
 }
 
+var armyGroupPattern = regexp.MustCompile(`^(\d+) units each with (\d+) hit points(?: \(([^)]+)\))? with an attack that does (\d+) ([a-z]+) damage at initiative (\d+)$`)
+
+func parseArmyGroup(line string, side armySide) (armyGroup, error) {
+	fields := armyGroupPattern.FindStringSubmatch(line)
+	if fields == nil || side == noArmy {
+		return armyGroup{}, fmt.Errorf("invalid army group %q", line)
+	}
+	// int32 values keep every product of two values, and the boost bound, within int64.
+	var values [4]int64
+	for i, field := range []string{fields[1], fields[2], fields[4], fields[6]} {
+		value, err := convert.ScanNumber[int32]([]byte(field))
+		if err != nil {
+			return armyGroup{}, err
+		}
+		if value < 0 || value == 0 && i != 2 {
+			return armyGroup{}, fmt.Errorf("army group %q: values must be positive, except damage may be zero", line)
+		}
+		values[i] = int64(value)
+	}
+	group := armyGroup{
+		side: side, units: values[0], hitPoints: values[1], damage: values[2], initiative: int(values[3]),
+		damageType: fields[5], weaknesses: collections.NewSet[string](), immunities: collections.NewSet[string](),
+	}
+	if fields[3] == "" {
+		return group, nil
+	}
+	return group, group.addModifiers(fields[3])
+}
+
+func (group armyGroup) addModifiers(text string) error {
+	for modifier := range strings.SplitSeq(text, "; ") {
+		kind, types, ok := strings.Cut(modifier, " to ")
+		if !ok || kind != "weak" && kind != "immune" {
+			return fmt.Errorf("invalid army modifier %q", modifier)
+		}
+		for damageType := range strings.SplitSeq(types, ", ") {
+			if damageType == "" || strings.IndexFunc(damageType, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
+				return fmt.Errorf("invalid damage type %q", damageType)
+			}
+			if kind == "weak" {
+				group.weaknesses.Add(damageType)
+			} else {
+				group.immunities.Add(damageType)
+			}
+		}
+	}
+	return nil
+}
+
 func parseArmies(r io.Reader) ([]armyGroup, error) {
-	pattern := regexp.MustCompile(`^(\d+) units each with (\d+) hit points(?: \(([^)]+)\))? with an attack that does (\d+) ([a-z]+) damage at initiative (\d+)$`)
 	var groups []armyGroup
 	var side armySide
 	var headings [3]bool
@@ -52,43 +100,9 @@ func parseArmies(r io.Reader) ([]armyGroup, error) {
 			headings[side] = true
 			continue
 		}
-		fields := pattern.FindStringSubmatch(line)
-		if fields == nil || side == noArmy {
-			return nil, fmt.Errorf("invalid army group %q", line)
-		}
-		// int32 values keep every product of two values, and the boost bound, within int64.
-		var values [4]int64
-		for i, field := range []string{fields[1], fields[2], fields[4], fields[6]} {
-			value, err := convert.ScanNumber[int32]([]byte(field))
-			if err != nil {
-				return nil, err
-			}
-			if value < 0 || value == 0 && i != 2 {
-				return nil, fmt.Errorf("army group %q: values must be positive, except damage may be zero", line)
-			}
-			values[i] = int64(value)
-		}
-		group := armyGroup{
-			side: side, units: values[0], hitPoints: values[1], damage: values[2], initiative: int(values[3]),
-			damageType: fields[5], weaknesses: collections.NewSet[string](), immunities: collections.NewSet[string](),
-		}
-		if fields[3] != "" {
-			for _, modifier := range strings.Split(fields[3], "; ") {
-				kind, types, ok := strings.Cut(modifier, " to ")
-				if !ok || kind != "weak" && kind != "immune" {
-					return nil, fmt.Errorf("invalid army modifier %q", modifier)
-				}
-				for _, damageType := range strings.Split(types, ", ") {
-					if damageType == "" || strings.IndexFunc(damageType, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
-						return nil, fmt.Errorf("invalid damage type %q", damageType)
-					}
-					if kind == "weak" {
-						group.weaknesses.Add(damageType)
-					} else {
-						group.immunities.Add(damageType)
-					}
-				}
-			}
+		group, err := parseArmyGroup(line, side)
+		if err != nil {
+			return nil, err
 		}
 		groups = append(groups, group)
 	}

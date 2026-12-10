@@ -83,8 +83,8 @@ func blueprintGeodes(blueprint robotBlueprint, minutes int) int {
 			return
 		}
 		for resource := range current.stock {
-			cap := max(0, current.time*maxSpend[resource]-current.bots[resource]*(current.time-1))
-			current.stock[resource] = min(current.stock[resource], cap)
+			limit := max(0, current.time*maxSpend[resource]-current.bots[resource]*(current.time-1))
+			current.stock[resource] = min(current.stock[resource], limit)
 		}
 		if previous, exists := seen[current]; exists && previous >= geodes {
 			return

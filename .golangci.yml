@@ -1,0 +1,263 @@
+# yaml-language-server: $schema=https://golangci-lint.run/jsonschema/golangci.jsonschema.json
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - revive
+    - errcheck
+    - ineffassign
+    - unused
+    - iface
+    - dupl
+    - dogsled
+    - forbidigo
+    - funlen
+    - gocritic
+    - gocognit
+    - cyclop
+    - nestif
+    - maintidx
+    - unparam
+    - errorlint
+    - nilerr
+    - nilnil
+    - nilnesserr
+    - wastedassign
+    - forcetypeassert
+    - bodyclose
+    - nolintlint
+    - exhaustive
+    - gosec
+    - ireturn
+    - interfacebloat
+    - copyloopvar
+    - predeclared
+    - nakedret
+    - contextcheck
+    - reassign
+    - makezero
+    - modernize
+    - noctx
+    - recvcheck
+    - unconvert
+    - asciicheck
+    - bidichk
+    - depguard
+    - durationcheck
+    - errchkjson
+    - errname
+    - gocheckcompilerdirectives
+    - gochecknoinits
+    - godoclint
+    - gomoddirectives
+    - goprintffuncname
+    - inamedparam
+    - intrange
+    - iotamixing
+    - mirror
+    - misspell
+    - musttag
+    - nosprintfhostport
+    - testableexamples
+    - thelper
+    - tparallel
+    - usestdlibvars
+    - usetesting
+
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        # Fields follow the order the puzzle describes them in.
+        - fieldalignment
+        - shadow
+
+    errcheck:
+      check-type-assertions: true
+      # Puzzle inputs are well formed (CLAUDE.md, Error handling).
+      exclude-functions:
+        - strconv.Atoi
+        - strconv.ParseInt
+        - strconv.ParseUint
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
+    nilnil:
+      # Solutions return the answer alongside the scanner error (CLAUDE.md, Error handling).
+      detect-opposite: false
+
+    reassign:
+      patterns:
+        - ".*"
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-no-explanation: []
+
+    depguard:
+      rules:
+        # Standard library first, then pkg/ helpers (CLAUDE.md, Solution goals).
+        main:
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/jacoelho/advent-of-code-go
+            - github.com/jacoelho/decimal$
+            - golang.org/x/exp/constraints$
+
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: blank-imports
+        - name: bool-literal-in-expr
+        - name: constant-logical-expr
+        - name: context-as-argument
+          arguments:
+            - allow-types-before: "*testing.T"
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-lines
+        - name: error-return
+        - name: error-strings
+        - name: exported
+          arguments:
+            - disableStutteringCheck
+        - name: identical-branches
+        - name: identical-ifelseif-branches
+        - name: identical-ifelseif-conditions
+        - name: identical-switch-branches
+        - name: identical-switch-conditions
+        - name: if-return
+        - name: increment-decrement
+        - name: modifies-value-receiver
+        - name: package-comments
+        - name: redefines-builtin-id
+        - name: superfluous-else
+          arguments:
+            - preserve-scope
+        - name: time-naming
+        - name: unchecked-type-assertion
+        - name: unexported-return
+        - name: unnecessary-if
+        - name: var-declaration
+        - name: var-naming
+
+    iface:
+      enable:
+        - identical
+        - unused
+        - opaque
+        - unexported
+
+    ireturn:
+      allow:
+        - anon
+        - error
+        - empty
+        - stdlib
+        - generic
+
+    dupl:
+      threshold: 120
+
+    dogsled:
+      max-blank-identifiers: 1
+
+    gocognit:
+      min-complexity: 50
+
+    cyclop:
+      max-complexity: 35
+
+    gocritic:
+      enabled-checks:
+        - boolExprSimplify
+        - commentedOutImport
+        - deferUnlambda
+        - dupImport
+        - emptyFallthrough
+        - emptyStringTest
+        - exposedSyncMutex
+        - hexLiteral
+        - httpNoBody
+        - methodExprCall
+        - octalLiteral
+        - preferFilepathJoin
+        - redundantSprint
+        - regexpSimplify
+        - stringConcatSimplify
+        - stringsCompare
+        - timeExprSimplify
+        - typeAssertChain
+        - typeUnparen
+        - unlabelStmt
+        - unnecessaryBlock
+        - whyNoLint
+        - yodaStyleExpr
+
+    funlen:
+      lines: 120
+      statements: 70
+      ignore-comments: true
+
+    nestif:
+      min-complexity: 15
+
+    maintidx:
+      under: 25
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - cyclop
+          - gocognit
+          - funlen
+          - nestif
+          - dupl
+          - maintidx
+          - dogsled
+          - errcheck
+          - gosec
+      - path: _test\.go
+        text: "unused-parameter:"
+        linters:
+          - revive
+      # Solutions carry no comments (CLAUDE.md, Comments).
+      - path: ^internal/
+        text: "(package-comments|exported):"
+        linters:
+          - revive
+      # Some puzzles require MD5.
+      - path: ^internal/aoc\d{4}/
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - github.com/jacoelho/advent-of-code-go
+
+issues:
+  uniq-by-line: false
+  max-issues-per-linter: 0
+  max-same-issues: 0

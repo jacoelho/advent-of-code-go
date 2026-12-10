@@ -25,7 +25,7 @@ func runSpringdroid(program []int, springscript []string) (string, error) {
 		if val <= 127 {
 			sb.WriteByte(byte(val))
 		} else {
-			sb.WriteString(fmt.Sprintf("[%d]", val))
+			fmt.Fprintf(&sb, "[%d]", val)
 		}
 	}
 	return "", fmt.Errorf("springdroid failed: %s", sb.String())

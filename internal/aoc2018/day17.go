@@ -25,7 +25,7 @@ type reservoir struct {
 }
 
 func parseReservoir(r io.Reader) (reservoir, error) {
-	pattern := regexp.MustCompile(`^([xy])=([0-9]+), ([xy])=([0-9]+)\.\.([0-9]+)$`)
+	pattern := regexp.MustCompile(`^([xy])=(\d+), ([xy])=(\d+)\.\.(\d+)$`)
 	var veins []clayVein
 	s := bufio.NewScanner(r)
 	for s.Scan() {

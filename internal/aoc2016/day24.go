@@ -32,7 +32,7 @@ func cleaningRoute(r io.Reader, finish cleaningFinish) (string, error) {
 		if width == 0 {
 			width = len(row)
 		}
-		if len(row) == 0 || len(row) != width {
+		if row == "" || len(row) != width {
 			return "", fmt.Errorf("invalid maze row %d", height)
 		}
 		for x, tile := range []byte(row) {

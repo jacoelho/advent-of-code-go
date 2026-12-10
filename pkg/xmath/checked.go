@@ -29,7 +29,7 @@ func CheckedMul[T constraints.Integer](a, b T) (T, bool) {
 	product := a * b
 	// The quotient test alone misses MinInt * -1, whose wrapped product
 	// divided by -1 is again MinInt.
-	return product, product/b == a && !(a < 0 && b < 0 && product < 0)
+	return product, product/b == a && (a >= 0 || b >= 0 || product >= 0)
 }
 
 // MulMod returns a*b modulo m in [0, m) without intermediate overflow.

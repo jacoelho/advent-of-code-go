@@ -79,7 +79,7 @@ func day14p02(r io.Reader) (string, error) {
 	}
 	const cycles = 1_000_000_000
 	seen := make(map[string]int)
-	for i := 0; i < cycles; i++ {
+	for i := range cycles {
 		p.spinCycle()
 		key := string(p.cells)
 		if previous, found := seen[key]; found {

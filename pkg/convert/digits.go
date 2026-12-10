@@ -22,7 +22,7 @@ func ToDigits[T constraints.Signed](v T) []T {
 	}
 
 	n := len(digits)
-	for i := 0; i < n/2; i++ {
+	for i := range n / 2 {
 		digits[i], digits[n-1-i] = digits[n-1-i], digits[i]
 	}
 

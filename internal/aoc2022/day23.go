@@ -28,7 +28,7 @@ func parseElves(r io.Reader) (*elfGrove, error) {
 	rows := strings.Split(input, "\n")
 	var positions []grid.Position2D[int]
 	for y, row := range rows {
-		if len(row) == 0 || len(row) != len(rows[0]) {
+		if row == "" || len(row) != len(rows[0]) {
 			return nil, fmt.Errorf("elf grove must be a nonempty rectangle")
 		}
 		for x := range len(row) {

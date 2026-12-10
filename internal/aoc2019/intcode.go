@@ -273,7 +273,7 @@ func (c *IntcodeComputer) Run() error {
 				result = a * b
 			case OpLessThan:
 				result = boolToInt(a < b)
-			case OpEquals:
+			default:
 				result = boolToInt(a == b)
 			}
 			c.store(target, result)

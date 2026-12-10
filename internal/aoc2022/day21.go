@@ -207,40 +207,7 @@ func day21p02(r io.Reader) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		switch job.operation {
-		case '+':
-			target, err = monkeyArithmetic('-', target, constant)
-		case '-':
-			if left {
-				target, err = monkeyArithmetic('+', target, constant)
-			} else {
-				target, err = monkeyArithmetic('-', constant, target)
-			}
-		case '*':
-			if constant == 0 {
-				if target == 0 {
-					return "", fmt.Errorf("unsupported noninvertible monkey equation: multiplication by zero")
-				}
-				return "", fmt.Errorf("monkey multiplication by zero has no solution")
-			}
-			target, err = monkeyArithmetic('/', target, constant)
-		case '/':
-			if left {
-				if constant == 0 {
-					return "", fmt.Errorf("monkey division by zero")
-				}
-				target, err = monkeyArithmetic('*', target, constant)
-			} else {
-				if target == 0 {
-					if constant == 0 {
-						return "", fmt.Errorf("unsupported noninvertible monkey equation: zero numerator and zero quotient")
-					}
-					return "", fmt.Errorf("nonzero numerator cannot give an exact zero quotient")
-				}
-				target, err = monkeyArithmetic('/', constant, target)
-			}
-		}
-		if err != nil {
+		if target, err = invertMonkeyOperation(job.operation, left, target, constant); err != nil {
 			return "", fmt.Errorf("invert monkey %s: %w", name, err)
 		}
 		name = next
@@ -259,4 +226,39 @@ func day21p02(r io.Reader) (string, error) {
 		return "", fmt.Errorf("human candidate does not satisfy root equality")
 	}
 	return strconv.FormatInt(target, 10), nil
+}
+
+func invertMonkeyOperation(operation byte, humanOnLeft bool, target, constant int64) (int64, error) {
+	switch operation {
+	case '+':
+		return monkeyArithmetic('-', target, constant)
+	case '-':
+		if humanOnLeft {
+			return monkeyArithmetic('+', target, constant)
+		}
+		return monkeyArithmetic('-', constant, target)
+	case '*':
+		if constant == 0 && target == 0 {
+			return 0, fmt.Errorf("unsupported noninvertible monkey equation: multiplication by zero")
+		}
+		if constant == 0 {
+			return 0, fmt.Errorf("monkey multiplication by zero has no solution")
+		}
+		return monkeyArithmetic('/', target, constant)
+	case '/':
+		if humanOnLeft {
+			if constant == 0 {
+				return 0, fmt.Errorf("monkey division by zero")
+			}
+			return monkeyArithmetic('*', target, constant)
+		}
+		if target == 0 && constant == 0 {
+			return 0, fmt.Errorf("unsupported noninvertible monkey equation: zero numerator and zero quotient")
+		}
+		if target == 0 {
+			return 0, fmt.Errorf("nonzero numerator cannot give an exact zero quotient")
+		}
+		return monkeyArithmetic('/', constant, target)
+	}
+	return target, nil
 }

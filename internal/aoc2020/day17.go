@@ -18,7 +18,7 @@ func parsePocketDimension(r io.Reader) (map[pocketCube]struct{}, error) {
 		if y == 0 {
 			width = len(line)
 		}
-		if len(line) == 0 || len(line) != width {
+		if line == "" || len(line) != width {
 			return nil, fmt.Errorf("invalid pocket dimension row width at row %d", y+1)
 		}
 		for x, c := range line {

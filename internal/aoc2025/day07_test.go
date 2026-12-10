@@ -7,8 +7,9 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/jacoelho/advent-of-code-go/internal/aoc"
 	"github.com/jacoelho/decimal"
+
+	"github.com/jacoelho/advent-of-code-go/internal/aoc"
 )
 
 func Test_day07p01(t *testing.T) {
@@ -33,7 +34,7 @@ func Test_day07p01(t *testing.T) {
 			Want: "21",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 07),
+			Input: aoc.FileInput(t, 2025, 7),
 			Want:  "1533",
 		},
 	}
@@ -62,7 +63,7 @@ func Test_day07p02(t *testing.T) {
 			Want: "40",
 		},
 		{
-			Input: aoc.FileInput(t, 2025, 07),
+			Input: aoc.FileInput(t, 2025, 7),
 			Want:  "10733529153890",
 		},
 	}

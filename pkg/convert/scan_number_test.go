@@ -85,7 +85,7 @@ func checkScanNumberError[T constraints.Signed](t *testing.T, input, wantFunc st
 	if got != 0 || !errors.As(err, &numberError) {
 		t.Fatalf("ScanNumber(%q) = %d, %v; want zero and NumError", input, got, err)
 	}
-	if numberError.Func != wantFunc || numberError.Num != input || numberError.Err != wantCause {
+	if numberError.Func != wantFunc || numberError.Num != input || !errors.Is(numberError.Err, wantCause) {
 		t.Fatalf("ScanNumber(%q) error = %#v; want Func=%q, Num=%q, Err=%v", input, numberError, wantFunc, input, wantCause)
 	}
 }

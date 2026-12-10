@@ -3,9 +3,7 @@
 package grid
 
 import (
-	"fmt"
 	"iter"
-	"strings"
 
 	"golang.org/x/exp/constraints"
 )
@@ -29,18 +27,31 @@ func NewGrid2D[T constraints.Signed, V any](v [][]V) Grid2D[T, V] {
 // Dimensions returns the bounding box of the occupied positions as minX,
 // maxX, minY, maxY. An empty grid returns all zeros.
 func (g Grid2D[T, V]) Dimensions() (T, T, T, T) {
-	var minX, maxX, minY, maxY T
+	minX, maxX := g.xBounds()
+	minY, maxY := g.yBounds()
+	return minX, maxX, minY, maxY
+}
+
+func (g Grid2D[T, V]) xBounds() (T, T) {
+	return bounds(g, func(pos Position2D[T]) T { return pos.X })
+}
+
+func (g Grid2D[T, V]) yBounds() (T, T) {
+	return bounds(g, func(pos Position2D[T]) T { return pos.Y })
+}
+
+func bounds[T constraints.Signed, V any](g Grid2D[T, V], coordinate func(Position2D[T]) T) (T, T) {
+	var lo, hi T
 	first := true
 	for pos := range g {
+		c := coordinate(pos)
 		if first {
-			minX, maxX, minY, maxY = pos.X, pos.X, pos.Y, pos.Y
-			first = false
+			lo, hi, first = c, c, false
 			continue
 		}
-		minX, maxX = min(minX, pos.X), max(maxX, pos.X)
-		minY, maxY = min(minY, pos.Y), max(maxY, pos.Y)
+		lo, hi = min(lo, c), max(hi, c)
 	}
-	return minX, maxX, minY, maxY
+	return lo, hi
 }
 
 // Contains reports whether pos holds a value.
@@ -80,7 +91,7 @@ func (g Grid2D[T, V]) ValidNeighbours8(pos Position2D[T]) iter.Seq[Position2D[T]
 // TurnRight returns a new grid rotated 90 degrees clockwise, with Y increasing
 // downward. The result's bounding box starts at the origin.
 func (g Grid2D[T, V]) TurnRight() Grid2D[T, V] {
-	return g.remap(func(x, y, maxX, maxY T) Position2D[T] {
+	return g.remap(func(x, y, _, maxY T) Position2D[T] {
 		return Position2D[T]{X: maxY - y, Y: x}
 	})
 }
@@ -88,7 +99,7 @@ func (g Grid2D[T, V]) TurnRight() Grid2D[T, V] {
 // TurnLeft returns a new grid rotated 90 degrees counterclockwise, with Y
 // increasing downward. The result's bounding box starts at the origin.
 func (g Grid2D[T, V]) TurnLeft() Grid2D[T, V] {
-	return g.remap(func(x, y, maxX, maxY T) Position2D[T] {
+	return g.remap(func(x, y, maxX, _ T) Position2D[T] {
 		return Position2D[T]{X: y, Y: maxX - x}
 	})
 }
@@ -96,7 +107,7 @@ func (g Grid2D[T, V]) TurnLeft() Grid2D[T, V] {
 // FlipHorizontal returns a new grid mirrored left to right. The result's
 // bounding box starts at the origin.
 func (g Grid2D[T, V]) FlipHorizontal() Grid2D[T, V] {
-	return g.remap(func(x, y, maxX, maxY T) Position2D[T] {
+	return g.remap(func(x, y, maxX, _ T) Position2D[T] {
 		return Position2D[T]{X: maxX - x, Y: y}
 	})
 }
@@ -104,7 +115,7 @@ func (g Grid2D[T, V]) FlipHorizontal() Grid2D[T, V] {
 // FlipVertical returns a new grid mirrored top to bottom. The result's
 // bounding box starts at the origin.
 func (g Grid2D[T, V]) FlipVertical() Grid2D[T, V] {
-	return g.remap(func(x, y, maxX, maxY T) Position2D[T] {
+	return g.remap(func(x, y, _, maxY T) Position2D[T] {
 		return Position2D[T]{X: x, Y: maxY - y}
 	})
 }
@@ -122,14 +133,14 @@ func (g Grid2D[T, V]) remap(place func(x, y, maxX, maxY T) Position2D[T]) Grid2D
 
 // GetRow returns the values in row y from left to right, omitting empty cells.
 func (g Grid2D[T, V]) GetRow(y T) []V {
-	minX, maxX, _, _ := g.Dimensions()
+	minX, maxX := g.xBounds()
 	return g.row(y, minX, maxX)
 }
 
 // GetColumn returns the values in column x from top to bottom, omitting empty
 // cells.
 func (g Grid2D[T, V]) GetColumn(x T) []V {
-	_, _, minY, maxY := g.Dimensions()
+	minY, maxY := g.yBounds()
 	return g.column(x, minY, maxY)
 }
 
@@ -176,23 +187,4 @@ func (g Grid2D[T, V]) Left() []V {
 func (g Grid2D[T, V]) Right() []V {
 	_, maxX, minY, maxY := g.Dimensions()
 	return g.column(maxX, minY, maxY)
-}
-
-// PrettyPrint writes the grid's bounding box to standard output, one row per
-// line, rendering each value with format and each empty cell as empty.
-func (g Grid2D[T, V]) PrettyPrint(format func(V) string, empty string) {
-	minX, maxX, minY, maxY := g.Dimensions()
-
-	sb := new(strings.Builder)
-	for y := minY; y <= maxY; y++ {
-		for x := minX; x <= maxX; x++ {
-			if v, exists := g[Position2D[T]{X: x, Y: y}]; exists {
-				sb.WriteString(format(v))
-			} else {
-				sb.WriteString(empty)
-			}
-		}
-		sb.WriteString("\n")
-	}
-	fmt.Println(sb.String())
 }

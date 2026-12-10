@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"iter"
 	"slices"
-
-	"github.com/jacoelho/advent-of-code-go/pkg/xconstraints"
 )
 
 // Unique keeps the first occurrence of each value, retaining O(distinct values)
@@ -26,7 +24,7 @@ func Unique[T comparable](seq iter.Seq[T]) iter.Seq[T] {
 }
 
 // Sum adds values in source order, returning zero when empty.
-func Sum[V xconstraints.Number](seq iter.Seq[V]) V {
+func Sum[V Number](seq iter.Seq[V]) V {
 	var total V
 	for v := range seq {
 		total += v
@@ -35,7 +33,7 @@ func Sum[V xconstraints.Number](seq iter.Seq[V]) V {
 }
 
 // Product multiplies the values in source order, returning one when empty.
-func Product[V xconstraints.Number](seq iter.Seq[V]) V {
+func Product[V Number](seq iter.Seq[V]) V {
 	var total V = 1
 	for v := range seq {
 		total *= v
@@ -86,7 +84,10 @@ func Max[E cmp.Ordered](seq iter.Seq[E]) (E, bool) {
 // Each traversal starts again at start and invokes f again.
 func Apply[E any](start E, f func(E) E) iter.Seq[E] {
 	return func(yield func(E) bool) {
-		for value := start; yield(value); value = f(value) {
+		for value := start; ; value = f(value) {
+			if !yield(value) {
+				return
+			}
 		}
 	}
 }
@@ -160,7 +161,7 @@ func Permutations[T any](slice []T) iter.Seq[[]T] {
 // DotProduct computes the dot product of two sequences (element-wise multiply and sum).
 // If the sequences have different lengths, computation stops at the shorter sequence.
 // It may consume one unmatched value from x when y ends first.
-func DotProduct[V xconstraints.Number](x, y iter.Seq[V]) V {
+func DotProduct[V Number](x, y iter.Seq[V]) V {
 	next, stop := iter.Pull(y)
 	defer stop()
 	var sum V

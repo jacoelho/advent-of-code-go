@@ -108,7 +108,7 @@ func (d *Deque[T]) Size() int {
 // IterFront returns an iterator that yields elements from front to back without modifying the deque.
 func (d *Deque[T]) IterFront() iter.Seq[T] {
 	return func(yield func(T) bool) {
-		for i := 0; i < d.size; i++ {
+		for i := range d.size {
 			idx := (d.head + i) % len(d.data)
 			if !yield(d.data[idx]) {
 				return
@@ -120,7 +120,7 @@ func (d *Deque[T]) IterFront() iter.Seq[T] {
 // IterBack returns an iterator that yields elements from back to front without modifying the deque.
 func (d *Deque[T]) IterBack() iter.Seq[T] {
 	return func(yield func(T) bool) {
-		for i := 0; i < d.size; i++ {
+		for i := range d.size {
 			idx := (d.tail - 1 - i + len(d.data)) % len(d.data)
 			if !yield(d.data[idx]) {
 				return

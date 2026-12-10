@@ -80,88 +80,105 @@ func parseGiftSummary(r io.Reader) ([]giftShape, []giftRegion, error) {
 	}
 	shapes := make([]giftShape, len(sections)-1)
 	for _, section := range sections[:len(sections)-1] {
-		lines := strings.Split(section, "\n")
-		idText, ok := strings.CutSuffix(lines[0], ":")
-		if !ok || len(lines) < 2 || len(lines)-1 > 32 {
-			return nil, nil, fmt.Errorf("gift shape needs an index and 1 to 32 rows")
-		}
-		id, err := convert.ScanNumber[int]([]byte(idText))
+		id, cells, err := parseGiftShape(section)
 		if err != nil {
-			return nil, nil, fmt.Errorf("gift shape index: %w", err)
+			return nil, nil, err
 		}
 		if id < 0 || id >= len(shapes) || shapes[id].orientations != nil {
 			return nil, nil, fmt.Errorf("gift shape indices must be unique and contiguous from zero")
 		}
-		width := len(lines[1])
-		if width == 0 || width > 32 {
-			return nil, nil, fmt.Errorf("gift shape width must be 1 to 32")
-		}
-		var cells []grid.Position2D[int]
-		for y, line := range lines[1:] {
-			if len(line) != width {
-				return nil, nil, fmt.Errorf("gift shape %d has inconsistent row width", id)
-			}
-			for x, cell := range line {
-				switch cell {
-				case '#':
-					cells = append(cells, grid.NewPosition2D(x, y))
-				case '.':
-				default:
-					return nil, nil, fmt.Errorf("invalid gift shape tile %q", cell)
-				}
-			}
-		}
-		if len(cells) == 0 {
-			return nil, nil, fmt.Errorf("gift shape %d is empty", id)
-		}
 		shapes[id] = giftShape{orientations: giftOrientations(cells)}
-	}
-
-	parseDimension := func(text string) (int, error) {
-		value, err := convert.ScanNumber[int]([]byte(text))
-		if err != nil {
-			return 0, err
-		}
-		if value < 1 {
-			return 0, fmt.Errorf("gift region dimension must be positive")
-		}
-		return value, nil
 	}
 	var regions []giftRegion
 	for line := range strings.SplitSeq(sections[len(sections)-1], "\n") {
-		dimensions, counts, ok := strings.Cut(line, ":")
-		if !ok {
-			return nil, nil, fmt.Errorf("gift region needs dimensions and counts")
-		}
-		widthText, heightText, ok := strings.Cut(dimensions, "x")
-		if !ok {
-			return nil, nil, fmt.Errorf("gift region needs width x height")
-		}
-		width, err := parseDimension(widthText)
+		region, err := parseGiftRegion(line, len(shapes))
 		if err != nil {
-			return nil, nil, fmt.Errorf("gift region width: %w", err)
-		}
-		height, err := parseDimension(heightText)
-		if err != nil {
-			return nil, nil, fmt.Errorf("gift region height: %w", err)
-		}
-		region := giftRegion{width: width, height: height}
-		for field := range strings.FieldsSeq(counts) {
-			count, err := convert.ScanNumber[int]([]byte(field))
-			if err != nil {
-				return nil, nil, fmt.Errorf("gift count: %w", err)
-			}
-			if count < 0 {
-				return nil, nil, fmt.Errorf("gift count must not be negative")
-			}
-			region.counts = append(region.counts, count)
-		}
-		if len(region.counts) != len(shapes) {
-			return nil, nil, fmt.Errorf("gift region needs one count for each of %d shapes", len(shapes))
+			return nil, nil, err
 		}
 		regions = append(regions, region)
 	}
 	return shapes, regions, nil
+}
+
+func parseGiftShape(section string) (int, []grid.Position2D[int], error) {
+	lines := strings.Split(section, "\n")
+	idText, ok := strings.CutSuffix(lines[0], ":")
+	if !ok || len(lines) < 2 || len(lines)-1 > 32 {
+		return 0, nil, fmt.Errorf("gift shape needs an index and 1 to 32 rows")
+	}
+	id, err := convert.ScanNumber[int]([]byte(idText))
+	if err != nil {
+		return 0, nil, fmt.Errorf("gift shape index: %w", err)
+	}
+	width := len(lines[1])
+	if width == 0 || width > 32 {
+		return 0, nil, fmt.Errorf("gift shape width must be 1 to 32")
+	}
+	var cells []grid.Position2D[int]
+	for y, line := range lines[1:] {
+		if len(line) != width {
+			return 0, nil, fmt.Errorf("gift shape %d has inconsistent row width", id)
+		}
+		for x, cell := range line {
+			switch cell {
+			case '#':
+				cells = append(cells, grid.NewPosition2D(x, y))
+			case '.':
+			default:
+				return 0, nil, fmt.Errorf("invalid gift shape tile %q", cell)
+			}
+		}
+	}
+	if len(cells) == 0 {
+		return 0, nil, fmt.Errorf("gift shape %d is empty", id)
+	}
+	return id, cells, nil
+}
+
+func parseGiftRegion(line string, shapeCount int) (giftRegion, error) {
+	var region giftRegion
+	dimensions, counts, ok := strings.Cut(line, ":")
+	if !ok {
+		return region, fmt.Errorf("gift region needs dimensions and counts")
+	}
+	widthText, heightText, ok := strings.Cut(dimensions, "x")
+	if !ok {
+		return region, fmt.Errorf("gift region needs width x height")
+	}
+	width, err := parseGiftDimension(widthText)
+	if err != nil {
+		return region, fmt.Errorf("gift region width: %w", err)
+	}
+	height, err := parseGiftDimension(heightText)
+	if err != nil {
+		return region, fmt.Errorf("gift region height: %w", err)
+	}
+	region = giftRegion{width: width, height: height}
+	for field := range strings.FieldsSeq(counts) {
+		count, err := convert.ScanNumber[int]([]byte(field))
+		if err != nil {
+			return region, fmt.Errorf("gift count: %w", err)
+		}
+		if count < 0 {
+			return region, fmt.Errorf("gift count must not be negative")
+		}
+		region.counts = append(region.counts, count)
+	}
+	if len(region.counts) != shapeCount {
+		return region, fmt.Errorf("gift region needs one count for each of %d shapes", shapeCount)
+	}
+	return region, nil
+}
+
+func parseGiftDimension(text string) (int, error) {
+	value, err := convert.ScanNumber[int]([]byte(text))
+	if err != nil {
+		return 0, err
+	}
+	if value < 1 {
+		return 0, fmt.Errorf("gift region dimension must be positive")
+	}
+	return value, nil
 }
 
 func giftsFitInBoxes(shapes []giftShape, region giftRegion, pieces int64) bool {
@@ -192,6 +209,29 @@ type giftPackingState struct {
 }
 
 func packGiftRegion(shapes []giftShape, region giftRegion) (bool, error) {
+	pieces, ok := giftsFitByArea(shapes, region)
+	if !ok {
+		return false, nil
+	}
+	if pieces == 0 || giftsFitInBoxes(shapes, region, pieces) {
+		return true, nil
+	}
+	if int64(region.width)*int64(region.height) > 64 {
+		return false, fmt.Errorf("unsupported gift region: exact placement needs at most 64 cells")
+	}
+	packer := giftPacker{
+		shapes:     shapes,
+		placements: giftPlacements(shapes, region),
+		failed:     make(map[giftPackingState]bool),
+	}
+	initial := giftPackingState{}
+	for i, count := range region.counts {
+		initial.counts[i] = uint8(count)
+	}
+	return packer.search(initial), nil
+}
+
+func giftsFitByArea(shapes []giftShape, region giftRegion) (int64, bool) {
 	var area, pieces int64
 	for i, count := range region.counts {
 		if count == 0 {
@@ -207,24 +247,15 @@ func packGiftRegion(shapes []giftShape, region giftRegion) (bool, error) {
 			}
 		}
 		if !fits {
-			return false, nil
+			return 0, false
 		}
 	}
-	capacity := int64(region.width) * int64(region.height)
-	if area > capacity {
-		return false, nil
-	}
-	if pieces == 0 || giftsFitInBoxes(shapes, region, pieces) {
-		return true, nil
-	}
-	if capacity > 64 {
-		return false, fmt.Errorf("unsupported gift region: exact placement needs at most 64 cells")
-	}
+	return pieces, area <= int64(region.width)*int64(region.height)
+}
 
+func giftPlacements(shapes []giftShape, region giftRegion) [][]uint64 {
 	placements := make([][]uint64, len(shapes))
-	initial := giftPackingState{}
 	for i, shape := range shapes {
-		initial.counts[i] = uint8(region.counts[i])
 		if region.counts[i] == 0 {
 			continue
 		}
@@ -244,61 +275,70 @@ func packGiftRegion(shapes []giftShape, region giftRegion) (bool, error) {
 			}
 		}
 	}
+	return placements
+}
 
-	failed := make(map[giftPackingState]bool)
-	reject := func(state giftPackingState) bool {
-		failed[state] = true
+type giftPacker struct {
+	shapes     []giftShape
+	placements [][]uint64
+	failed     map[giftPackingState]bool
+}
+
+func (p *giftPacker) legalPlacements(shape int, occupied uint64) ([]uint64, uint64) {
+	var legal []uint64
+	var cells uint64
+	for _, placement := range p.placements[shape] {
+		if placement&occupied == 0 {
+			legal = append(legal, placement)
+			cells |= placement
+		}
+	}
+	return legal, cells
+}
+
+func (p *giftPacker) reject(state giftPackingState) bool {
+	p.failed[state] = true
+	return false
+}
+
+func (p *giftPacker) search(state giftPackingState) bool {
+	if p.failed[state] {
 		return false
 	}
-	var search func(giftPackingState) bool
-	search = func(state giftPackingState) bool {
-		if failed[state] {
-			return false
+	chosen := -1
+	var choices []uint64
+	var allCells uint64
+	requiredArea := 0
+	for i, count := range state.counts[:len(p.shapes)] {
+		if count == 0 {
+			continue
 		}
-		chosen := -1
-		var choices []uint64
-		var allCells uint64
-		requiredArea := 0
-		for i, count := range state.counts[:len(shapes)] {
-			if count == 0 {
-				continue
-			}
-			required := int(count) * len(shapes[i].orientations[0].cells)
-			requiredArea += required
-			var legal []uint64
-			var cells uint64
-			for _, placement := range placements[i] {
-				if placement&state.occupied == 0 {
-					legal = append(legal, placement)
-					cells |= placement
-				}
-			}
-			if len(legal) < int(count) || bits.OnesCount64(cells) < required {
-				return reject(state)
-			}
-			allCells |= cells
-			if chosen == -1 || len(legal) < len(choices) {
-				chosen, choices = i, legal
-			}
+		required := int(count) * len(p.shapes[i].orientations[0].cells)
+		requiredArea += required
+		legal, cells := p.legalPlacements(i, state.occupied)
+		if len(legal) < int(count) || bits.OnesCount64(cells) < required {
+			return p.reject(state)
 		}
-		if chosen == -1 {
+		allCells |= cells
+		if chosen == -1 || len(legal) < len(choices) {
+			chosen, choices = i, legal
+		}
+	}
+	if chosen == -1 {
+		return true
+	}
+	if bits.OnesCount64(allCells) < requiredArea {
+		return p.reject(state)
+	}
+	for _, placement := range choices {
+		next := state
+		next.occupied |= placement
+		next.counts[chosen]--
+		if p.search(next) {
 			return true
 		}
-		// The remaining pieces must fit in the union of currently legal placements.
-		if bits.OnesCount64(allCells) < requiredArea {
-			return reject(state)
-		}
-		for _, placement := range choices {
-			next := state
-			next.occupied |= placement
-			next.counts[chosen]--
-			if search(next) {
-				return true
-			}
-		}
-		return reject(state)
 	}
-	return search(initial), nil
+	return p.reject(state)
 }
 
 func day12p01(r io.Reader) (string, error) {

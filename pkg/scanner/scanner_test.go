@@ -77,7 +77,7 @@ func TestConversionFailureIsTerminal(t *testing.T) {
 	if !errors.Is(err, strconv.ErrSyntax) {
 		t.Fatalf("Err() = %v, want conversion syntax error", err)
 	}
-	if got := slices.Collect(values); len(got) != 0 || s.Err() != err {
+	if got := slices.Collect(values); len(got) != 0 || !errors.Is(s.Err(), err) {
 		t.Fatalf("resumed failed scanner returned %v, error %v; want no values and %v", got, s.Err(), err)
 	}
 }

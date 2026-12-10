@@ -35,65 +35,77 @@ func parseValley(r io.Reader) (blizzardValley, error) {
 		}
 	}
 	valley.width, valley.height = len(rows[0])-2, len(rows)-2
-	entrance, exit := -1, -1
-	for y, row := range rows {
-		for x := range len(row) {
-			c := row[x]
-			if x == 0 || x == len(row)-1 || y == 0 || y == len(rows)-1 {
-				if c == '#' {
-					continue
-				}
-				if c != '.' || x == 0 || x == len(row)-1 || y != 0 && y != len(rows)-1 {
-					return valley, fmt.Errorf("invalid valley boundary at %d,%d", x, y)
-				}
-				if y == 0 {
-					if entrance >= 0 {
-						return valley, fmt.Errorf("valley has more than one entrance")
-					}
-					entrance = x - 1
-				} else {
-					if exit >= 0 {
-						return valley, fmt.Errorf("valley has more than one exit")
-					}
-					exit = x - 1
-				}
-				continue
-			}
+	entrance, err := valleyGate(rows[0], "entrance")
+	if err != nil {
+		return valley, err
+	}
+	for y, row := range rows[1 : len(rows)-1] {
+		if row[0] != '#' || row[len(row)-1] != '#' {
+			return valley, fmt.Errorf("invalid valley boundary in row %d", y+1)
+		}
+		for _, c := range []byte(row[1 : len(row)-1]) {
 			if c != '.' && c != '>' && c != '<' && c != '^' && c != 'v' {
 				return valley, fmt.Errorf("invalid valley interior cell %q", c)
 			}
 			valley.cells = append(valley.cells, c)
 		}
 	}
-	if entrance < 0 || exit < 0 {
-		return valley, fmt.Errorf("valley requires one entrance and one exit")
+	exit, err := valleyGate(rows[len(rows)-1], "exit")
+	if err != nil {
+		return valley, err
 	}
-	w, h, n := valley.width, valley.height, len(valley.cells)
+	n := len(valley.cells)
 	valley.entrance, valley.exit = n, n+1
-	valley.neighbours = make([][]int, n+2)
+	valley.neighbours = valleyNeighbours(valley.width, valley.height, entrance, exit)
+	return valley, nil
+}
+
+func valleyGate(wall, kind string) (int, error) {
+	gate := -1
+	for x, c := range []byte(wall) {
+		if c == '#' {
+			continue
+		}
+		if c != '.' || x == 0 || x == len(wall)-1 {
+			return 0, fmt.Errorf("invalid valley %s wall at column %d", kind, x)
+		}
+		if gate >= 0 {
+			return 0, fmt.Errorf("valley has more than one %s", kind)
+		}
+		gate = x - 1
+	}
+	if gate < 0 {
+		return 0, fmt.Errorf("valley requires one %s", kind)
+	}
+	return gate, nil
+}
+
+func valleyNeighbours(w, h, entrance, exit int) [][]int {
+	n := w * h
+	neighbours := make([][]int, n+2)
 	for i := range n {
 		x, y := i%w, i/w
-		valley.neighbours[i] = append(valley.neighbours[i], i)
+		neighbours[i] = append(neighbours[i], i)
 		if x > 0 {
-			valley.neighbours[i] = append(valley.neighbours[i], i-1)
+			neighbours[i] = append(neighbours[i], i-1)
 		}
 		if x < w-1 {
-			valley.neighbours[i] = append(valley.neighbours[i], i+1)
+			neighbours[i] = append(neighbours[i], i+1)
 		}
 		if y > 0 {
-			valley.neighbours[i] = append(valley.neighbours[i], i-w)
+			neighbours[i] = append(neighbours[i], i-w)
 		}
 		if y < h-1 {
-			valley.neighbours[i] = append(valley.neighbours[i], i+w)
+			neighbours[i] = append(neighbours[i], i+w)
 		}
 	}
 	link := func(gate, cell int) {
-		valley.neighbours[gate] = []int{gate, cell}
-		valley.neighbours[cell] = append(valley.neighbours[cell], gate)
+		neighbours[gate] = []int{gate, cell}
+		neighbours[cell] = append(neighbours[cell], gate)
 	}
-	link(valley.entrance, entrance)
-	link(valley.exit, (h-1)*w+exit)
-	return valley, nil
+	link(n, entrance)
+	link(n+1, (h-1)*w+exit)
+	return neighbours
 }
 
 func (valley blizzardValley) blocked(cell, minute int) bool {
