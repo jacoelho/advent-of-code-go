@@ -86,8 +86,8 @@ const (
 )
 
 type weightedEntry[T comparable] struct {
-	state       T
-	cost, score int
+	state T
+	cost  int
 }
 
 type weightedResult[T comparable] struct {
@@ -118,8 +118,8 @@ func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], he
 	if err != nil {
 		return fail(err)
 	}
-	frontier := collections.NewHeap(func(a, b weightedEntry[T]) bool { return a.score < b.score })
-	frontier.Push(weightedEntry[T]{state: start, score: score})
+	var frontier collections.RadixHeap[weightedEntry[T]]
+	frontier.Push(score, weightedEntry[T]{state: start})
 	distances := map[T]int{start: 0}
 	switch keep {
 	case onePath:
@@ -129,6 +129,7 @@ func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], he
 	}
 	expanded := 0
 	var current weightedEntry[T]
+	var currentScore int
 	var edgeErr error
 	yieldEdge := func(next T, cost int) bool {
 		if edgeErr != nil {
@@ -168,7 +169,9 @@ func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], he
 			return false
 		}
 		distances[next] = distance
-		frontier.Push(weightedEntry[T]{state: next, cost: distance, score: distance + remaining})
+		// Pathmax keeps scores from dropping below the current one, as the radix
+		// heap requires; it preserves admissibility for inconsistent heuristics.
+		frontier.Push(max(distance+remaining, currentScore), weightedEntry[T]{state: next, cost: distance})
 		switch keep {
 		case onePath:
 			result.previous[next] = current.state
@@ -177,8 +180,8 @@ func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], he
 		}
 		return true
 	}
-	for entry := range frontier.PopSeq() {
-		current = entry
+	for frontier.Len() > 0 {
+		current, currentScore, _ = frontier.Pop()
 		if current.cost != distances[current.state] {
 			continue
 		}
