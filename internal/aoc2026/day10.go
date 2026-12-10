@@ -110,23 +110,14 @@ func (region shelterRegion) minBroadcasts() (int, error) {
 	return broadcasts, err
 }
 
-type regionAnswer struct {
-	value int
-	err   error
-}
-
 func productOverRegions(r io.Reader, solve func(shelterRegion) (int, error)) (string, error) {
 	blocks, err := scanner.ReadBlocks(r)
+	values, solveErr := conc.Map(func(block []string) (int, error) { return solve(block) }, blocks)
 	product := 1
-	answers := conc.Map(func(block []string) regionAnswer {
-		value, err := solve(block)
-		return regionAnswer{value: value, err: err}
-	}, blocks)
-	for _, answer := range answers {
-		product *= answer.value
-		err = errors.Join(err, answer.err)
+	for _, value := range values {
+		product *= value
 	}
-	return strconv.Itoa(product), err
+	return strconv.Itoa(product), errors.Join(err, solveErr)
 }
 
 func day10p01(r io.Reader) (string, error) {

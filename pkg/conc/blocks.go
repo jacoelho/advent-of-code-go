@@ -19,7 +19,7 @@ func Blocks[T any](start, size int, scan func(start, end int) []T) iter.Seq[T] {
 	return func(yield func(T) bool) {
 		type block struct{ start, end int }
 		batch := make([]block, 0, 4*runtime.GOMAXPROCS(0))
-		scanBlock := func(b block) []T { return scan(b.start, b.end) }
+		scanBlock := func(b block) ([]T, error) { return scan(b.start, b.end), nil }
 		for next, done := start, false; !done; {
 			batch = batch[:0]
 			for len(batch) < cap(batch) && !done {
@@ -30,7 +30,8 @@ func Blocks[T any](start, size int, scan func(start, end int) []T) iter.Seq[T] {
 				batch = append(batch, block{next, end})
 				next, done = end, end == math.MaxInt
 			}
-			for _, values := range Map(scanBlock, batch) {
+			scanned, _ := Map(scanBlock, batch)
+			for _, values := range scanned {
 				for _, value := range values {
 					if !yield(value) {
 						return
