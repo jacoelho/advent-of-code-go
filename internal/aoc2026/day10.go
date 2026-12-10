@@ -15,13 +15,13 @@ type tile = grid.Position2D[int16]
 
 type shelterRegion []string
 
-func (g shelterRegion) open(p tile) bool {
-	return g[p.Y][p.X] != '#'
+func (region shelterRegion) open(p tile) bool {
+	return region[p.Y][p.X] != '#'
 }
 
-func (g shelterRegion) find(c byte) []tile {
+func (region shelterRegion) tilesWith(c byte) []tile {
 	var found []tile
-	for y, row := range g {
+	for y, row := range region {
 		for x := range len(row) {
 			if row[x] == c {
 				found = append(found, grid.NewPosition2D(int16(x), int16(y)))
@@ -31,31 +31,39 @@ func (g shelterRegion) find(c byte) []tile {
 	return found
 }
 
-func (g shelterRegion) neighbours(p tile) iter.Seq[tile] {
+func (region shelterRegion) robots() []tile {
+	return region.tilesWith('@')
+}
+
+func (region shelterRegion) shelters() []tile {
+	return region.tilesWith('S')
+}
+
+func (region shelterRegion) neighbours(p tile) iter.Seq[tile] {
 	return func(yield func(tile) bool) {
 		for q := range grid.Neighbours4(p) {
-			if g.open(q) && !yield(q) {
+			if region.open(q) && !yield(q) {
 				return
 			}
 		}
 	}
 }
 
-func (g shelterRegion) shelterDistances() map[tile]int {
-	return search.BFSDistancesFrom(g.find('S'), g.neighbours)
+func (region shelterRegion) distancesToShelter() map[tile]int {
+	return search.BFSDistancesFrom(region.shelters(), region.neighbours)
 }
 
-func (g shelterRegion) minInstructions() int {
-	dist := g.shelterDistances()
+func (region shelterRegion) minInstructions() int {
+	toShelter := region.distancesToShelter()
 	total := 0
-	for _, robot := range g.find('@') {
-		total += dist[robot]
+	for _, robot := range region.robots() {
+		total += toShelter[robot]
 	}
 	return total
 }
 
-func (g shelterRegion) step(p, d tile) tile {
-	if q := p.Add(d); g.open(q) {
+func (region shelterRegion) move(p, d tile) tile {
+	if q := p.Add(d); region.open(q) {
 		return q
 	}
 	return p
@@ -67,25 +75,28 @@ type fleet [maxRobots]tile
 
 var broadcastDirections = grid.OffsetsNeighbours4[int16]()
 
-func (g shelterRegion) minBroadcasts() int {
-	robots := g.find('@')
+func (region shelterRegion) minBroadcasts() int {
+	robots := region.robots()
+	n := len(robots)
 	var start fleet
 	copy(start[:], robots)
 
-	dist := g.shelterDistances()
-	remaining := func(f fleet) int {
+	toShelter := region.distancesToShelter()
+	farthestFromShelter := func(f fleet) int {
 		farthest := 0
-		for _, p := range f[:len(robots)] {
-			farthest = max(farthest, dist[p])
+		for _, p := range f[:n] {
+			farthest = max(farthest, toShelter[p])
 		}
 		return farthest
 	}
-	sheltered := func(f fleet) bool { return remaining(f) == 0 }
+	allSheltered := func(f fleet) bool {
+		return farthestFromShelter(f) == 0
+	}
 	broadcast := func(f fleet, yield func(fleet, int) bool) error {
 		for _, d := range broadcastDirections {
 			next := f
-			for i, p := range f[:len(robots)] {
-				next[i] = g.step(p, d)
+			for i, p := range f[:n] {
+				next[i] = region.move(p, d)
 			}
 			if !yield(next, 1) {
 				return nil
@@ -94,27 +105,23 @@ func (g shelterRegion) minBroadcasts() int {
 		return nil
 	}
 
-	instructions, _, _ := search.AStarDistance(start, sheltered, broadcast, remaining, search.Limits{})
-	return instructions
+	broadcasts, _, _ := search.AStarDistance(start, allSheltered, broadcast, farthestFromShelter, search.Limits{})
+	return broadcasts
 }
 
-func regionsProduct(r io.Reader, instructions func(shelterRegion) int) (string, error) {
+func productOverRegions(r io.Reader, solve func(shelterRegion) int) (string, error) {
 	blocks, err := scanner.ReadBlocks(r)
-	regions := make([]shelterRegion, len(blocks))
-	for i, block := range blocks {
-		regions[i] = block
-	}
 	product := 1
-	for _, n := range conc.Map(instructions, regions) {
+	for _, n := range conc.Map(func(block []string) int { return solve(block) }, blocks) {
 		product *= n
 	}
 	return strconv.Itoa(product), err
 }
 
 func day10p01(r io.Reader) (string, error) {
-	return regionsProduct(r, shelterRegion.minInstructions)
+	return productOverRegions(r, shelterRegion.minInstructions)
 }
 
 func day10p02(r io.Reader) (string, error) {
-	return regionsProduct(r, shelterRegion.minBroadcasts)
+	return productOverRegions(r, shelterRegion.minBroadcasts)
 }
