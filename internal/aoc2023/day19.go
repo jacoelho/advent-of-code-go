@@ -211,7 +211,9 @@ func processPart(part ratingPart, workflows workflowSet) (bool, error) {
 			return name == "A", nil
 		}
 		for _, rule := range workflows[name] {
-			if rule.category == -1 || rule.operator == '<' && part[rule.category] < rule.value || rule.operator == '>' && part[rule.category] > rule.value {
+			if rule.category == -1 ||
+				rule.operator == '<' && part[rule.category] < rule.value ||
+				rule.operator == '>' && part[rule.category] > rule.value {
 				name = rule.destination
 				break
 			}

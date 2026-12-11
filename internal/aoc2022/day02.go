@@ -15,7 +15,8 @@ func strategyScore(r io.Reader, outcomes bool) (string, error) {
 	score := 0
 	for line := range strings.SplitSeq(input, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) != 2 || len(fields[0]) != 1 || len(fields[1]) != 1 || fields[0][0] < 'A' || fields[0][0] > 'C' || fields[1][0] < 'X' || fields[1][0] > 'Z' {
+		if len(fields) != 2 || len(fields[0]) != 1 || len(fields[1]) != 1 ||
+			fields[0][0] < 'A' || fields[0][0] > 'C' || fields[1][0] < 'X' || fields[1][0] > 'Z' {
 			return "", fmt.Errorf("invalid round %q", line)
 		}
 		opponent, second := int(fields[0][0]-'A'), int(fields[1][0]-'X')

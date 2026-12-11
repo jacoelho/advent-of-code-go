@@ -16,7 +16,8 @@ type robotBlueprint struct {
 }
 
 func robotBlueprints(r io.Reader) ([]robotBlueprint, error) {
-	pattern := regexp.MustCompile(`^Blueprint (\d+): Each ore robot costs (\d+) ore\. Each clay robot costs (\d+) ore\. Each obsidian robot costs (\d+) ore and (\d+) clay\. Each geode robot costs (\d+) ore and (\d+) obsidian\.$`)
+	pattern := regexp.MustCompile(`^Blueprint (\d+): Each ore robot costs (\d+) ore\. Each clay robot costs (\d+) ore\. ` +
+		`Each obsidian robot costs (\d+) ore and (\d+) clay\. Each geode robot costs (\d+) ore and (\d+) obsidian\.$`)
 	s := scanner.NewScanner(r, func(line []byte) (robotBlueprint, error) {
 		match := pattern.FindSubmatch(line)
 		if match == nil {

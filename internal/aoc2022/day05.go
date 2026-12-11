@@ -74,7 +74,8 @@ func stackCrateRow(stacks [][]byte, columns []int, line string) error {
 		if column >= len(line) || line[column] == ' ' {
 			continue
 		}
-		if column == 0 || column+1 >= len(line) || line[column-1] != '[' || line[column+1] != ']' || line[column] < 'A' || line[column] > 'Z' {
+		if column == 0 || column+1 >= len(line) ||
+			line[column-1] != '[' || line[column+1] != ']' || line[column] < 'A' || line[column] > 'Z' {
 			return fmt.Errorf("invalid crate drawing")
 		}
 		for j := column - 1; j <= column+1; j++ {

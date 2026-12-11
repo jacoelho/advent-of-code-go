@@ -30,7 +30,8 @@ type armyGroup struct {
 	weaknesses, immunities   collections.Set[string]
 }
 
-var armyGroupPattern = regexp.MustCompile(`^(\d+) units each with (\d+) hit points(?: \(([^)]+)\))? with an attack that does (\d+) ([a-z]+) damage at initiative (\d+)$`)
+var armyGroupPattern = regexp.MustCompile(`^(\d+) units each with (\d+) hit points(?: \(([^)]+)\))?` +
+	` with an attack that does (\d+) ([a-z]+) damage at initiative (\d+)$`)
 
 func parseArmyGroup(line string, side armySide) (armyGroup, error) {
 	fields := armyGroupPattern.FindStringSubmatch(line)
@@ -188,7 +189,9 @@ func fightArmies(initial []armyGroup, boost int64) (armySide, int64) {
 				if damage == 0 {
 					continue
 				}
-				if best == -1 || damage > bestDamage || damage == bestDamage && (target.power() > groups[best].power() || target.power() == groups[best].power() && target.initiative > groups[best].initiative) {
+				if best == -1 || damage > bestDamage || damage == bestDamage &&
+					(target.power() > groups[best].power() ||
+						target.power() == groups[best].power() && target.initiative > groups[best].initiative) {
 					best, bestDamage = targetID, damage
 				}
 			}

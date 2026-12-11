@@ -11,7 +11,9 @@ import (
 )
 
 func hexDistances(r io.Reader) (final, farthest int, err error) {
-	s := scanner.NewScannerWithSplit(r, scanner.SplitBySeparator([]byte{','}), func(token []byte) (string, error) { return string(bytes.TrimSpace(token)), nil })
+	s := scanner.NewScannerWithSplit(r, scanner.SplitBySeparator([]byte{','}), func(token []byte) (string, error) {
+		return string(bytes.TrimSpace(token)), nil
+	})
 	x, y, z, steps := 0, 0, 0, 0
 	for direction := range s.Values() {
 		steps++

@@ -146,7 +146,9 @@ func discoverAvailableYears() ([]int, error) {
 }
 
 func testCommand(ctx context.Context, year int) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-timeout=3m", fmt.Sprintf("./internal/aoc%d", year)) //nolint:gosec // year is an int, so the package argument cannot carry flags or shell syntax
+	pkg := fmt.Sprintf("./internal/aoc%d", year)
+	//nolint:gosec // year is an int, so the package argument cannot carry flags or shell syntax
+	cmd := exec.CommandContext(ctx, "go", "test", "-json", "-count=1", "-timeout=3m", pkg)
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
 }
@@ -185,7 +187,8 @@ func runCommand(ctx context.Context, cmd *exec.Cmd) ([]byte, error) {
 		err = errors.Join(err, errOutputLimit)
 	}
 	if err != nil {
-		return stdout.data.Bytes(), fmt.Errorf("run test command: %w\nstdout:\n%s\nstderr:\n%s", err, diagnosticTail(stdout.data.Bytes()), diagnosticTail(stderr.data.Bytes()))
+		return stdout.data.Bytes(), fmt.Errorf("run test command: %w\nstdout:\n%s\nstderr:\n%s",
+			err, diagnosticTail(stdout.data.Bytes()), diagnosticTail(stderr.data.Bytes()))
 	}
 	return stdout.data.Bytes(), nil
 }

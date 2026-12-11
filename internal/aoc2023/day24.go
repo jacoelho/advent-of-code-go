@@ -305,7 +305,12 @@ func hailIntegerRoots(coefficients [3]linear.Rat) []*big.Int {
 	return roots
 }
 
-func hailRockParameters(solution *linear.Solution[hailRockComponent], components [6]linear.Var[hailRockComponent], free linear.Var[hailRockComponent], anchor hailstone) ([]*big.Int, error) {
+func hailRockParameters(
+	solution *linear.Solution[hailRockComponent],
+	components [6]linear.Var[hailRockComponent],
+	free linear.Var[hailRockComponent],
+	anchor hailstone,
+) ([]*big.Int, error) {
 	var base, coefficients [6]linear.Rat
 	for i, component := range components {
 		expression, err := solution.Expression(component)
@@ -360,7 +365,8 @@ func findHailRock(stones []hailstone) ([]linear.Rat, error) {
 			candidate[i] = values[component]
 		}
 		if !validHailRock(candidate, stones) {
-			return nil, fmt.Errorf("rock candidate does not collide with every hailstone at a nonnegative time with integer position and velocity")
+			return nil, errors.New("rock candidate does not collide with every hailstone " +
+				"at a nonnegative time with integer position and velocity")
 		}
 		return candidate, nil
 	}

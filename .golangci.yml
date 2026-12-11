@@ -72,6 +72,7 @@ linters:
     - tparallel
     - usestdlibvars
     - usetesting
+    - lll
 
   settings:
     govet:
@@ -170,6 +171,10 @@ linters:
         - stdlib
         - generic
 
+    lll:
+      line-length: 139
+      tab-width: 4
+
     dupl:
       threshold: 120
 
@@ -232,6 +237,7 @@ linters:
           - dogsled
           - errcheck
           - gosec
+          - lll
       - path: _test\.go
         text: "unused-parameter:"
         linters:

@@ -17,7 +17,9 @@ type particle struct {
 }
 
 func parseParticles(r io.Reader) ([]particle, error) {
-	pattern := regexp.MustCompile(`^p=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>,\s*v=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>,\s*a=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>$`)
+	pattern := regexp.MustCompile(`^p=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>,` +
+		`\s*v=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>,` +
+		`\s*a=<\s*([+-]?\d+),\s*([+-]?\d+),\s*([+-]?\d+)>$`)
 	s := scanner.NewScanner(r, func(line []byte) (particle, error) {
 		fields := pattern.FindSubmatch(line)
 		if fields == nil {

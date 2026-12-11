@@ -22,7 +22,8 @@ type pressureValve struct {
 }
 
 func valveScores(r io.Reader, minutes int) (map[uint64]int64, error) {
-	pattern := regexp.MustCompile(`^Valve ([A-Z]{2}) has flow rate=(\d+); (?:tunnels lead to valves|tunnel leads to valve) ([A-Z]{2}(?:, [A-Z]{2})*)$`)
+	pattern := regexp.MustCompile(`^Valve ([A-Z]{2}) has flow rate=(\d+); ` +
+		`(?:tunnels lead to valves|tunnel leads to valve) ([A-Z]{2}(?:, [A-Z]{2})*)$`)
 	s := scanner.NewScanner(r, func(line []byte) (pressureValve, error) {
 		match := pattern.FindSubmatch(line)
 		if match == nil {

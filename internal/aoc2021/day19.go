@@ -207,7 +207,8 @@ func alignScanners(r io.Reader) (int, int64, error) {
 		}
 	}
 	if len(queue) != len(scanners) {
-		return 0, 0, fmt.Errorf("cannot align %d scanners: each needs %d beacons in common with an aligned scanner", len(scanners)-len(queue), sharedBeacons)
+		return 0, 0, fmt.Errorf("cannot align %d scanners: each needs %d beacons in common with an aligned scanner",
+			len(scanners)-len(queue), sharedBeacons)
 	}
 	beacons := make(map[grid.Position3D[int64]]struct{})
 	for _, moved := range placed {
