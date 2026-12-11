@@ -125,7 +125,8 @@ func enhanceFractal(r io.Reader, iterations int) (int, error) {
 				}
 				for y := range replacement.size {
 					for x := range replacement.size {
-						next[(by*replacement.size+y)*nextSize+bx*replacement.size+x] = byte(replacement.bits >> (y*replacement.size + x) & 1)
+						bit := replacement.bits >> (y*replacement.size + x) & 1
+						next[(by*replacement.size+y)*nextSize+bx*replacement.size+x] = byte(bit)
 					}
 				}
 			}

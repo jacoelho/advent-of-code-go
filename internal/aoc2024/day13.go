@@ -64,7 +64,8 @@ func day13ParseMachines(r io.Reader) ([]clawMachine, error) {
 	start := 1
 	for _, block := range blocks {
 		if len(block) != 3 {
-			return nil, fmt.Errorf("claw input line %d: want machines of two buttons and a prize separated by blank lines", start+min(len(block), 3))
+			return nil, fmt.Errorf("claw input line %d: want machines of two buttons and a prize separated by blank lines",
+				start+min(len(block), 3))
 		}
 		var vectors [3]clawVector
 		for i, format := range [3][2]string{

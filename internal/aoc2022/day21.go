@@ -43,7 +43,8 @@ func monkeyJobs(r io.Reader) (map[string]monkeyJob, []string, error) {
 			}
 			job.number = number
 		case 3:
-			if !namePattern.MatchString(fields[0]) || !namePattern.MatchString(fields[2]) || len(fields[1]) != 1 || !strings.ContainsAny(fields[1], "+-*/") {
+			if !namePattern.MatchString(fields[0]) || !namePattern.MatchString(fields[2]) ||
+				len(fields[1]) != 1 || !strings.ContainsAny(fields[1], "+-*/") {
 				return nil, nil, fmt.Errorf("invalid monkey operation %q", text)
 			}
 			job.left, job.right, job.operation = fields[0], fields[2], fields[1][0]

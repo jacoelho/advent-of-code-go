@@ -98,7 +98,9 @@ type weightedResult[T comparable] struct {
 	parents  map[T][]T
 }
 
-func weightedSearch[T comparable](start T, goal func(T) bool, edges Edges[T], heuristic func(T) int, limits Limits, keep retention) (weightedResult[T], error) {
+func weightedSearch[T comparable](
+	start T, goal func(T) bool, edges Edges[T], heuristic func(T) int, limits Limits, keep retention,
+) (weightedResult[T], error) {
 	fail := func(err error) (weightedResult[T], error) { return weightedResult[T]{}, err }
 	if limits.MaxExpanded < 0 || limits.MaxStates < 0 || limits.MaxFrontier < 0 {
 		return fail(fmt.Errorf("search limits must be nonnegative"))

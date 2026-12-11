@@ -185,7 +185,8 @@ func (state burrow) moves(depth int, yield func(burrow, int) bool) {
 		destination := int(state[from]) - 1
 		if destination != room {
 			landing := state.roomDestination(destination, depth)
-			if landing >= 0 && state.hallwayClear(entrance, 2+2*destination) && !move(from, roomCell(destination, landing), level+landing+2+2*xmath.Abs(room-destination)) {
+			if landing >= 0 && state.hallwayClear(entrance, 2+2*destination) &&
+				!move(from, roomCell(destination, landing), level+landing+2+2*xmath.Abs(room-destination)) {
 				return
 			}
 		}

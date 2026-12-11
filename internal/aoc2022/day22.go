@@ -197,7 +197,8 @@ func foldCube(board monkeyMap) (cubeNet, error) {
 				byBlock[block] = index
 				blocks = append(blocks, block)
 				counts = append(counts, 0)
-				cube.faces = append(cube.faces, cubeFace{origin: grid.Position2D[int]{X: offset.X + block.X*cube.side, Y: offset.Y + block.Y*cube.side}})
+				origin := grid.Position2D[int]{X: offset.X + block.X*cube.side, Y: offset.Y + block.Y*cube.side}
+				cube.faces = append(cube.faces, cubeFace{origin: origin})
 			}
 			counts[index]++
 		}
@@ -213,7 +214,11 @@ func foldCube(board monkeyMap) (cubeNet, error) {
 
 	startBlock := grid.Position2D[int]{X: (board.start.X - offset.X) / cube.side, Y: (board.start.Y - offset.Y) / cube.side}
 	start := byBlock[startBlock]
-	cube.faces[start].frame = cubeFrame{right: grid.Position3D[int]{X: 1}, down: grid.Position3D[int]{Y: 1}, normal: grid.Position3D[int]{Z: 1}}
+	cube.faces[start].frame = cubeFrame{
+		right:  grid.Position3D[int]{X: 1},
+		down:   grid.Position3D[int]{Y: 1},
+		normal: grid.Position3D[int]{Z: 1},
+	}
 	assigned := [6]bool{}
 	assigned[start] = true
 	queue := []int{start}
@@ -255,7 +260,8 @@ func (cube cubeNet) wrap(position grid.Position2D[int], facing int) (grid.Positi
 	var source cubeFace
 	found := false
 	for _, face := range cube.faces {
-		if position.X >= face.origin.X && position.X < face.origin.X+cube.side && position.Y >= face.origin.Y && position.Y < face.origin.Y+cube.side {
+		if position.X >= face.origin.X && position.X < face.origin.X+cube.side &&
+			position.Y >= face.origin.Y && position.Y < face.origin.Y+cube.side {
 			source, found = face, true
 			break
 		}

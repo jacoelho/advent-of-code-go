@@ -33,7 +33,8 @@ func parseFrequencyMap(r io.Reader) (frequencyMap, error) {
 			result.maxX = len(line)
 		}
 		if line == "" || len(line) != result.maxX {
-			return frequencyMap{}, fmt.Errorf("antenna map row %d has width %d; want nonempty rows of equal width", result.maxY+1, len(line))
+			return frequencyMap{}, fmt.Errorf("antenna map row %d has width %d; want nonempty rows of equal width",
+				result.maxY+1, len(line))
 		}
 		for x, v := range line {
 			if v == '.' {
