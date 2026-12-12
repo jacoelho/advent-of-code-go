@@ -21,12 +21,14 @@ const (
 )
 
 const (
+	doorCount          = 4
 	unreachable        = math.MaxInt
 	startRoom          = 'T'
+	openTile           = '.'
 	workshopExpansions = 8
 )
 
-type doorDistances [4][4]int
+type doorDistances [doorCount][doorCount]int
 
 type workshopRoom struct {
 	recursive []string
@@ -43,7 +45,7 @@ func parseWorkshop(r io.Reader) (map[byte]workshopRoom, error) {
 	return rooms, err
 }
 
-var doorOffsets = [4]grid.Position2D[int]{
+var doorOffsets = [doorCount]grid.Position2D[int]{
 	doorNorth: grid.NewPosition2D(0, -1),
 	doorEast:  grid.NewPosition2D(1, 0),
 	doorSouth: grid.NewPosition2D(0, 1),
@@ -56,21 +58,21 @@ func doorCell(n, door int) grid.Position2D[int] {
 }
 
 func oppositeDoor(door int) int {
-	return (door + 2) % 4
+	return (door + doorCount/2) % doorCount
 }
 
 func mundaneDistances(floor []string) doorDistances {
 	n := len(floor)
 	open := func(p grid.Position2D[int]) bool {
-		return p.Within(n, n) && floor[p.Y][p.X] == '.'
+		return p.Within(n, n) && floor[p.Y][p.X] == openTile
 	}
 	neighbours := func(p grid.Position2D[int]) iter.Seq[grid.Position2D[int]] {
 		return xiter.From(grid.Neighbours4(p)).Filter(open).All()
 	}
 	var d doorDistances
-	for a := range 4 {
+	for a := range d {
 		dist := search.BFSDistances(doorCell(n, a), neighbours)
-		for b := range 4 {
+		for b := range d[a] {
 			v, ok := dist[doorCell(n, b)]
 			d[a][b] = v
 			if !ok {
@@ -83,9 +85,9 @@ func mundaneDistances(floor []string) doorDistances {
 
 func expandedDistances(template []string, children map[byte]doorDistances) doorDistances {
 	n := len(template)
-	index := func(cell grid.Position2D[int], door int) int { return (cell.Y*n+cell.X)*4 + door }
+	index := func(cell grid.Position2D[int], door int) int { return (cell.Y*n+cell.X)*doorCount + door }
 	edges := func(state int, yield func(next, cost int)) {
-		door, cell := state%4, grid.NewPosition2D(state/4%n, state/4/n)
+		door, cell := state%doorCount, grid.NewPosition2D(state/doorCount%n, state/doorCount/n)
 		for b, cost := range children[template[cell.Y][cell.X]][door] {
 			if b != door && cost != unreachable {
 				yield(index(cell, b), cost)
@@ -95,14 +97,16 @@ func expandedDistances(template []string, children map[byte]doorDistances) doorD
 			yield(index(next, oppositeDoor(door)), 1)
 		}
 	}
-	var doors [4]int
+	var doors [doorCount]int
 	for b := range doors {
 		doors[b] = index(doorCell(n, b), b)
 	}
 	var d doorDistances
-	for a := range 4 {
-		d[a] = [4]int{unreachable, unreachable, unreachable, unreachable}
-		for state, distance := range search.DijkstraIndexed(4*n*n, []int{doors[a]}, edges) {
+	for a := range d {
+		for b := range d[a] {
+			d[a][b] = unreachable
+		}
+		for state, distance := range search.DijkstraIndexed(doorCount*n*n, []int{doors[a]}, edges) {
 			if b := slices.Index(doors[:], state); b >= 0 {
 				d[a][b] = distance
 			}
