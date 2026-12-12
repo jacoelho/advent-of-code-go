@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 func day09p01(r io.Reader) (string, error) {
@@ -35,25 +36,24 @@ func day09p02(r io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	neighbours := func(index int, yield func(int)) {
+		for n := range heights.Neighbours4(heights.Position(index)) {
+			if heights.At(n) != '9' {
+				yield(heights.Index(n))
+			}
+		}
+	}
 	visited := make([]bool, len(heights.Cells()))
 	var sizes []int
-	// Puzzle basins are connected components separated by height-nine ridges.
 	for start, height := range heights.Cells() {
 		if height == '9' || visited[start] {
 			continue
 		}
-		queue := []int{start}
-		visited[start] = true
-		for head := 0; head < len(queue); head++ {
-			for neighbour := range heights.Neighbours4(heights.Position(queue[head])) {
-				index := heights.Index(neighbour)
-				if heights.At(neighbour) != '9' && !visited[index] {
-					visited[index] = true
-					queue = append(queue, index)
-				}
-			}
+		size := 0
+		for range search.BFSIndexed(visited, []int{start}, neighbours) {
+			size++
 		}
-		sizes = append(sizes, len(queue))
+		sizes = append(sizes, size)
 	}
 	if len(sizes) < 3 {
 		return "", fmt.Errorf("heightmap has fewer than three basins")

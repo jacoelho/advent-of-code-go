@@ -4,12 +4,13 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"iter"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type elevatorState struct {
@@ -100,16 +101,23 @@ func elevatorMoves(r io.Reader, extraPairs int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	queue := collections.NewDeque[elevatorState](256)
-	queue.PushBack(initial)
-	distances := map[elevatorState]int{initial: 0}
-	for queue.Size() > 0 {
-		state, _ := queue.PopFront()
-		distance := distances[state]
-		finished := true
+	goal := elevatorState{floor: 3}
+	for i := range count {
+		goal.pairs[i] = 15
+	}
+	distance := search.BFSDistanceTo(initial, goal, func(state elevatorState) iter.Seq[elevatorState] {
+		return elevatorNext(state, count)
+	})
+	if distance < 0 {
+		return "", fmt.Errorf("elevator layout has no solution")
+	}
+	return strconv.Itoa(distance), nil
+}
+
+func elevatorNext(state elevatorState, count int) iter.Seq[elevatorState] {
+	return func(yield func(elevatorState) bool) {
 		var items []int
 		for i, pair := range state.pairs[:count] {
-			finished = finished && pair == 15
 			if pair&3 == state.floor {
 				items = append(items, 2*i)
 			}
@@ -117,19 +125,16 @@ func elevatorMoves(r io.Reader, extraPairs int) (string, error) {
 				items = append(items, 2*i+1)
 			}
 		}
-		if finished {
-			return strconv.Itoa(distance), nil
-		}
 		for _, delta := range []int{-1, 1} {
 			floor := int(state.floor) + delta
 			if floor < 0 || floor > 3 {
 				continue
 			}
 			for i, first := range items {
-				for j := i; j < len(items); j++ {
+				for _, second := range items[i:] {
 					next := state
 					next.floor = uint8(floor)
-					for _, item := range []int{first, items[j]} {
+					for _, item := range []int{first, second} {
 						shift := 2 * (item % 2)
 						next.pairs[item/2] = next.pairs[item/2]&^(3<<shift) | uint8(floor)<<shift
 					}
@@ -137,16 +142,13 @@ func elevatorMoves(r io.Reader, extraPairs int) (string, error) {
 						continue
 					}
 					slices.Sort(next.pairs[:count])
-					if _, seen := distances[next]; seen {
-						continue
+					if !yield(next) {
+						return
 					}
-					distances[next] = distance + 1
-					queue.PushBack(next)
 				}
 			}
 		}
 	}
-	return "", fmt.Errorf("elevator layout has no solution")
 }
 
 func day11p01(r io.Reader) (string, error) {

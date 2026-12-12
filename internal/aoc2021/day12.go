@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/collections"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 )
 
@@ -80,7 +81,15 @@ func cavePaths(r io.Reader, smallVisitLimit int) (uint64, error) {
 		return 0, err
 	}
 	parents, endings := exploreCaveVisits(caves, smallVisitLimit)
-	useful, usefulCount := statesReachingEnd(parents, endings)
+	useful := make([]bool, len(parents))
+	usefulCount := 0
+	for range search.BFSIndexed(useful, endings, func(state int, yield func(int)) {
+		for _, parent := range parents[state] {
+			yield(parent)
+		}
+	}) {
+		usefulCount++
+	}
 	return countCavePaths(parents, endings, useful, usefulCount)
 }
 
@@ -131,24 +140,6 @@ func (caves caveSystem) step(current caveVisit, next int) (caveVisit, bool) {
 		visit.doubled = true
 	}
 	return visit, true
-}
-
-// Only cycles that can still reach end create infinitely many complete routes.
-func statesReachingEnd(parents [][]int, endings []int) ([]bool, int) {
-	useful := make([]bool, len(parents))
-	queue := append([]int(nil), endings...)
-	for _, ending := range endings {
-		useful[ending] = true
-	}
-	for head := 0; head < len(queue); head++ {
-		for _, parent := range parents[queue[head]] {
-			if !useful[parent] {
-				useful[parent] = true
-				queue = append(queue, parent)
-			}
-		}
-	}
-	return useful, len(queue)
 }
 
 func countCavePaths(parents [][]int, endings []int, useful []bool, usefulCount int) (uint64, error) {

@@ -7,6 +7,8 @@ import (
 	"testing/iotest"
 
 	"github.com/jacoelho/advent-of-code-go/internal/aoc"
+	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 func Test_day13p01(t *testing.T) {
@@ -18,12 +20,16 @@ func Test_day13p02(t *testing.T) {
 }
 
 func TestOfficeMazeExample(t *testing.T) {
-	if got, _, err := officeMaze(strings.NewReader("10"), officePosition{7, 4}, -1); err != nil || got != 11 {
-		t.Errorf("distance=%d, %v; want 11", got, err)
+	neighbours, err := officeNeighbours(strings.NewReader("10"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := search.BFSDistanceTo(officeStart, grid.Position2D[int]{X: 7, Y: 4}, neighbours); got != 11 {
+		t.Errorf("distance=%d; want 11", got)
 	}
 	for _, tt := range []struct{ distance, want int }{{0, 1}, {1, 3}, {2, 5}} {
-		if _, got, err := officeMaze(strings.NewReader("10"), officePosition{}, tt.distance); err != nil || got != tt.want {
-			t.Errorf("reachable within %d=%d, %v; want %d", tt.distance, got, err, tt.want)
+		if got := len(search.BFSDistancesWithin(officeStart, tt.distance, neighbours)); got != tt.want {
+			t.Errorf("reachable within %d=%d; want %d", tt.distance, got, tt.want)
 		}
 	}
 }

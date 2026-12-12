@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 func parseGardenPlots(r io.Reader) ([][]byte, error) {
@@ -26,29 +27,30 @@ func day12FencePrices(plots [][]byte) (int, int) {
 	samePlant := func(x, y int, plant byte) bool {
 		return x >= 0 && x < width && y >= 0 && y < height && plots[y][x] == plant
 	}
+	neighbours := func(state int, yield func(int)) {
+		x, y := state%width, state/width
+		for _, d := range day12Directions {
+			if samePlant(x+d[0], y+d[1], plots[y][x]) {
+				yield((y+d[1])*width + x + d[0])
+			}
+		}
+	}
 	seen := make([]bool, width*height)
-	var stack [][2]int
 	var perimeterPrice, sidesPrice int
 	for startY, row := range plots {
 		for startX, plant := range row {
-			if seen[startY*width+startX] {
+			start := startY*width + startX
+			if seen[start] {
 				continue
 			}
-			seen[startY*width+startX] = true
-			stack = append(stack[:0], [2]int{startX, startY})
 			var area, perimeter, corners int
-			for len(stack) > 0 {
-				x, y := stack[len(stack)-1][0], stack[len(stack)-1][1]
-				stack = stack[:len(stack)-1]
+			for cell := range search.BFSIndexed(seen, []int{start}, neighbours) {
+				x, y := cell%width, cell/width
 				area++
 				for i, d := range day12Directions {
-					nx, ny := x+d[0], y+d[1]
-					a := samePlant(nx, ny, plant)
+					a := samePlant(x+d[0], y+d[1], plant)
 					if !a {
 						perimeter++
-					} else if !seen[ny*width+nx] {
-						seen[ny*width+nx] = true
-						stack = append(stack, [2]int{nx, ny})
 					}
 					e := day12Directions[(i+1)%4]
 					b := samePlant(x+e[0], y+e[1], plant)

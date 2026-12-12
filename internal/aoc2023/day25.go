@@ -4,12 +4,16 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
+	"github.com/jacoelho/advent-of-code-go/pkg/xiter"
 )
 
 type wiringLine struct {
@@ -162,31 +166,23 @@ func (graph wiringDiagram) partitionProduct(cut []bool) (int, error) {
 		return 0, fmt.Errorf("partition does not cross exactly three wires")
 	}
 
-	visited := make([]bool, len(graph.adjacent))
-	queue := make([]int, 0, len(graph.adjacent))
+	sameSide := func(at int) iter.Seq[int] {
+		return xiter.FromSlice(graph.adjacent[at]).
+			Map(func(arc int) int { return graph.destination[arc] }).
+			Filter(func(next int) bool { return cut[at] == cut[next] }).
+			All()
+	}
+	visited := collections.NewSet[int]()
 	var sizes [2]int
 	components := 0
 	for start := range graph.adjacent {
-		if visited[start] {
+		if visited.Contains(start) {
 			continue
 		}
 		if components == len(sizes) {
 			return 0, fmt.Errorf("partition has more than two components")
 		}
-		visited[start] = true
-		queue = append(queue[:0], start)
-		for head := 0; head < len(queue); head++ {
-			at := queue[head]
-			for _, arc := range graph.adjacent[at] {
-				next := graph.destination[arc]
-				if visited[next] || cut[at] != cut[next] {
-					continue
-				}
-				visited[next] = true
-				queue = append(queue, next)
-			}
-		}
-		sizes[components] = len(queue)
+		sizes[components] = xiter.From(search.BFSWithVisited(start, visited, sameSide)).Count()
 		components++
 	}
 	if components != 2 {

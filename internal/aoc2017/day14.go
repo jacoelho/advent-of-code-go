@@ -6,7 +6,8 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
+	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type diskGrid [128][128]bool
@@ -35,31 +36,28 @@ func diskUsage(r io.Reader) (diskGrid, error) {
 	return grid, nil
 }
 
-func diskRegions(grid diskGrid) int {
-	regions := 0
-	stack := collections.NewStack[[2]int]()
-
-	for y := range grid {
-		for x := range grid[y] {
-			if !grid[y][x] {
-				continue
-			}
-			regions++
-			grid[y][x] = false
-			stack.Push([2]int{x, y})
-			for !stack.IsEmpty() {
-				point, _ := stack.Pop()
-				for _, offset := range [...][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-					nx, ny := point[0]+offset[0], point[1]+offset[1]
-					if nx >= 0 && nx < 128 && ny >= 0 && ny < 128 && grid[ny][nx] {
-						grid[ny][nx] = false
-						stack.Push([2]int{nx, ny})
-					}
-				}
+func diskRegions(disk diskGrid) int {
+	const size = len(disk)
+	neighbours := func(state int, yield func(int)) {
+		for n := range grid.Neighbours4(grid.NewPosition2D(state%size, state/size)) {
+			if n.Within(size, size) && disk[n.Y][n.X] {
+				yield(n.Y*size + n.X)
 			}
 		}
 	}
-
+	visited := make([]bool, size*size)
+	regions := 0
+	for y := range disk {
+		for x, used := range disk[y] {
+			start := y*size + x
+			if !used || visited[start] {
+				continue
+			}
+			regions++
+			for range search.BFSIndexed(visited, []int{start}, neighbours) {
+			}
+		}
+	}
 	return regions
 }
 

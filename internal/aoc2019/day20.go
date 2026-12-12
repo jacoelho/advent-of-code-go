@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 const (
@@ -220,25 +221,34 @@ func linkPortals(portals []donutPortal) (donutMaze, map[[2]int]int, error) {
 }
 
 func (m *donutMaze) connect(g donutGrid, cells map[[2]int]int) {
-	positions := make([][2]int, len(m.nodes))
-	for cell, index := range cells {
-		positions[index] = cell
+	width := 0
+	for _, line := range g.lines {
+		width = max(width, len(line))
 	}
-	for source, start := range positions {
-		distance := map[[2]int]int{start: 0}
-		queue := [][2]int{start}
-		for head := 0; head < len(queue); head++ {
-			at := queue[head]
-			for _, d := range [][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-				next := [2]int{at[0] + d[0], at[1] + d[1]}
-				if _, seen := distance[next]; seen || g.at(next[0], next[1]) != '.' {
-					continue
-				}
-				distance[next] = distance[at] + 1
-				queue = append(queue, next)
-				if target, ok := cells[next]; ok {
-					m.nodes[source].edges = append(m.nodes[source].edges, donutEdge{to: target, distance: distance[next]})
-				}
+	nodeAt := make([]int, width*len(g.lines))
+	for i := range nodeAt {
+		nodeAt[i] = -1
+	}
+	for cell, node := range cells {
+		nodeAt[cell[1]*width+cell[0]] = node
+	}
+	neighbours := func(at int, yield func(int)) {
+		x, y := at%width, at/width
+		for _, d := range [][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
+			if nx, ny := x+d[0], y+d[1]; g.at(nx, ny) == '.' {
+				yield(ny*width + nx)
+			}
+		}
+	}
+	visited := make([]bool, len(nodeAt))
+	for start, source := range nodeAt {
+		if source < 0 {
+			continue
+		}
+		clear(visited)
+		for at, distance := range search.BFSIndexed(visited, []int{start}, neighbours) {
+			if target := nodeAt[at]; target >= 0 && at != start {
+				m.nodes[source].edges = append(m.nodes[source].edges, donutEdge{to: target, distance: distance})
 			}
 		}
 	}
