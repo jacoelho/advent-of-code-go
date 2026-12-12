@@ -2,7 +2,6 @@ package aoc2026
 
 import (
 	"io"
-	"iter"
 	"math"
 	"slices"
 	"strconv"
@@ -10,7 +9,6 @@ import (
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
 	"github.com/jacoelho/advent-of-code-go/pkg/search"
-	"github.com/jacoelho/advent-of-code-go/pkg/xiter"
 )
 
 const (
@@ -63,20 +61,26 @@ func oppositeDoor(door int) int {
 
 func mundaneDistances(floor []string) doorDistances {
 	n := len(floor)
-	open := func(p grid.Position2D[int]) bool {
-		return p.Within(n, n) && floor[p.Y][p.X] == openTile
+	index := func(p grid.Position2D[int]) int { return p.Y*n + p.X }
+	neighbours := func(cell int, yield func(next int)) {
+		for p := range grid.Neighbours4(grid.NewPosition2D(cell%n, cell/n)) {
+			if p.Within(n, n) && floor[p.Y][p.X] == openTile {
+				yield(index(p))
+			}
+		}
 	}
-	neighbours := func(p grid.Position2D[int]) iter.Seq[grid.Position2D[int]] {
-		return xiter.From(grid.Neighbours4(p)).Filter(open).All()
+	var doors [doorCount]int
+	for b := range doors {
+		doors[b] = index(doorCell(n, b))
 	}
 	var d doorDistances
 	for a := range d {
-		dist := search.BFSDistances(doorCell(n, a), neighbours)
 		for b := range d[a] {
-			v, ok := dist[doorCell(n, b)]
-			d[a][b] = v
-			if !ok {
-				d[a][b] = unreachable
+			d[a][b] = unreachable
+		}
+		for cell, distance := range search.BFSIndexed(make([]bool, n*n), []int{doors[a]}, neighbours) {
+			if b := slices.Index(doors[:], cell); b >= 0 {
+				d[a][b] = distance
 			}
 		}
 	}
