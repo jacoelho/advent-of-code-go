@@ -3,21 +3,15 @@ package aoc2023
 import (
 	"fmt"
 	"io"
-	"math"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type heatGrid struct {
 	width, height int
 	cells         []byte
-}
-
-type crucibleState struct {
-	index int
-	heat  int
 }
 
 func parseHeatGrid(r io.Reader) (heatGrid, error) {
@@ -33,34 +27,17 @@ func parseHeatGrid(r io.Reader) (heatGrid, error) {
 }
 
 func minimumHeat(heatMap heatGrid, minSteps, maxSteps int) (int, error) {
-	distance := make([]int, 2*len(heatMap.cells))
-	for i := range distance {
-		distance[i] = math.MaxInt
-	}
-	queue := collections.NewHeap(func(a, b crucibleState) bool { return a.heat < b.heat })
-	for axis := range 2 {
-		distance[axis] = 0
-		queue.Push(crucibleState{index: axis})
-	}
-
-	for current := range queue.PopSeq() {
-		if current.heat != distance[current.index] {
-			continue
-		}
-		cell := current.index / 2
-		if cell == len(heatMap.cells)-1 && (cell != 0 || minSteps == 1) {
-			return current.heat, nil
-		}
-
-		// A state ends a legal stride; its parity selects the next, perpendicular axis.
+	// A state ends a legal stride; its parity selects the next, perpendicular axis.
+	edges := func(index int, yield func(next, cost int)) {
+		cell := index / 2
 		dx, dy := 1, 0
-		if current.index%2 == 1 {
+		if index%2 == 1 {
 			dx, dy = 0, 1
 		}
-		nextAxis := 1 - current.index%2
+		nextAxis := 1 - index%2
 		for _, sign := range []int{-1, 1} {
 			x, y := cell%heatMap.width, cell/heatMap.width
-			heat := current.heat
+			heat := 0
 			for length := 1; length <= maxSteps; length++ {
 				x += sign * dx
 				y += sign * dy
@@ -72,12 +49,13 @@ func minimumHeat(heatMap heatGrid, minSteps, maxSteps int) (int, error) {
 				if length < minSteps {
 					continue
 				}
-				index := 2*next + nextAxis
-				if heat < distance[index] {
-					distance[index] = heat
-					queue.Push(crucibleState{index: index, heat: heat})
-				}
+				yield(2*next+nextAxis, heat)
 			}
+		}
+	}
+	for index, heat := range search.DijkstraIndexed(2*len(heatMap.cells), []int{0, 1}, edges) {
+		if cell := index / 2; cell == len(heatMap.cells)-1 && (cell != 0 || minSteps == 1) {
+			return heat, nil
 		}
 	}
 	return 0, fmt.Errorf("heat-grid destination is unreachable with strides %d..%d", minSteps, maxSteps)

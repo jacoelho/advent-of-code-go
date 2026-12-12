@@ -6,8 +6,8 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type vault struct {
@@ -157,33 +157,22 @@ func buildVaultGraph(v vault) vaultGraph {
 }
 
 func (s *vaultSearch) reachableKeys(start uint8, keys uint32) []vaultEdge {
-	distance := make([]int, len(s.graph.nodes))
-	for i := range distance {
-		distance[i] = math.MaxInt
-	}
-	distance[start] = 0
-	queue := collections.NewHeap(func(a, b vaultEdge) bool { return a.distance < b.distance })
-	queue.Push(vaultEdge{to: int(start)})
-	var reachable []vaultEdge
-	for current := range queue.PopSeq() {
-		if current.distance != distance[current.to] {
-			continue
+	missing := func(tile byte) bool { return isKey(tile) && keys&keyBit(tile) == 0 }
+	edges := func(at int, yield func(next, cost int)) {
+		if missing(s.graph.nodes[at].tile) {
+			return
 		}
-		node := s.graph.nodes[current.to]
-		if isKey(node.tile) && keys&keyBit(node.tile) == 0 {
-			reachable = append(reachable, current)
-			continue
-		}
-		for _, edge := range node.edges {
+		for _, edge := range s.graph.nodes[at].edges {
 			tile := s.graph.nodes[edge.to].tile
-			if isDoor(tile) && keys&keyBit(tile-'A'+'a') == 0 {
-				continue
+			if !isDoor(tile) || keys&keyBit(tile-'A'+'a') != 0 {
+				yield(edge.to, edge.distance)
 			}
-			cost := current.distance + edge.distance
-			if cost < distance[edge.to] {
-				distance[edge.to] = cost
-				queue.Push(vaultEdge{to: edge.to, distance: cost})
-			}
+		}
+	}
+	var reachable []vaultEdge
+	for at, distance := range search.DijkstraIndexed(len(s.graph.nodes), []int{int(start)}, edges) {
+		if missing(s.graph.nodes[at].tile) {
+			reachable = append(reachable, vaultEdge{to: at, distance: distance})
 		}
 	}
 	return reachable
