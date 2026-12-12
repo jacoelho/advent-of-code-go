@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"iter"
 	"math"
 	"strconv"
 
@@ -79,12 +78,10 @@ func parseMicrowaveButton(label []byte) (microwaveButton, error) {
 
 type microwave []microwaveButton
 
-func (m microwave) displaysAfterOnePress(display microwaveDisplay) iter.Seq[microwaveDisplay] {
-	return func(yield func(microwaveDisplay) bool) {
-		for _, press := range m {
-			if reached := press(display); reached <= maxMicrowaveDisplay && !yield(reached) {
-				return
-			}
+func (m microwave) displaysAfterOnePress(display int, yield func(next int)) {
+	for _, press := range m {
+		if reached := press(microwaveDisplay(display)); reached <= maxMicrowaveDisplay {
+			yield(int(reached))
 		}
 	}
 }
@@ -96,8 +93,11 @@ func sumReachableMicrowaveDisplays(r io.Reader, presses int) (string, error) {
 		m = append(m, button)
 	}
 	var total int
-	for display := range search.BFSDistancesWithin(0, presses, m.displaysAfterOnePress) {
-		total += int(display)
+	for display, distance := range search.BFSIndexed(make([]bool, maxMicrowaveDisplay+1), []int{0}, m.displaysAfterOnePress) {
+		if distance > presses {
+			break
+		}
+		total += display
 	}
 	return strconv.Itoa(total), s.Err()
 }
