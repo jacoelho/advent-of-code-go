@@ -4,78 +4,59 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"iter"
 	"math/bits"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/convert"
+	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
+	"github.com/jacoelho/advent-of-code-go/pkg/xiter"
 )
 
-type officePosition struct{ x, y int }
+var officeStart = grid.Position2D[int]{X: 1, Y: 1}
 
-func officeMaze(r io.Reader, destination officePosition, maxDistance int) (int, int, error) {
+func officeNeighbours(r io.Reader) (func(grid.Position2D[int]) iter.Seq[grid.Position2D[int]], error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
-		return 0, 0, err
+		return nil, err
 	}
 	favorite, err := convert.ScanNumber[int32](bytes.TrimSpace(data))
 	if err != nil || favorite < 0 {
-		return 0, 0, fmt.Errorf("invalid favorite number %q", data)
+		return nil, fmt.Errorf("invalid favorite number %q", data)
 	}
-	isOpen := func(p officePosition) bool {
-		if p.x < 0 || p.y < 0 {
+	isOpen := func(p grid.Position2D[int]) bool {
+		if p.X < 0 || p.Y < 0 {
 			return false
 		}
-		x, y := uint64(p.x), uint64(p.y)
+		x, y := uint64(p.X), uint64(p.Y)
 		value := x*x + 3*x + 2*x*y + y + y*y + uint64(favorite)
 		return bits.OnesCount64(value)%2 == 0
 	}
-	start := officePosition{1, 1}
-	if !isOpen(start) {
-		return 0, 0, fmt.Errorf("maze starting position is a wall")
+	if !isOpen(officeStart) {
+		return nil, fmt.Errorf("maze starting position is a wall")
 	}
-	if maxDistance < 0 && !isOpen(destination) {
-		return 0, 0, fmt.Errorf("maze destination is a wall")
-	}
-	queue := collections.NewDeque[officePosition](64)
-	queue.PushBack(start)
-	distances := map[officePosition]int{start: 0}
-	for queue.Size() > 0 {
-		position, _ := queue.PopFront()
-		distance := distances[position]
-		if maxDistance < 0 && position == destination {
-			return distance, len(distances), nil
-		}
-		if maxDistance >= 0 && distance == maxDistance {
-			continue
-		}
-		for _, offset := range [...]officePosition{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			next := officePosition{position.x + offset.x, position.y + offset.y}
-			if _, seen := distances[next]; seen || !isOpen(next) {
-				continue
-			}
-			distances[next] = distance + 1
-			queue.PushBack(next)
-		}
-	}
-	if maxDistance < 0 {
-		return 0, 0, fmt.Errorf("maze destination is unreachable")
-	}
-	return -1, len(distances), nil
+	return func(p grid.Position2D[int]) iter.Seq[grid.Position2D[int]] {
+		return xiter.From(grid.Neighbours4(p)).Filter(isOpen).All()
+	}, nil
 }
 
 func day13p01(r io.Reader) (string, error) {
-	distance, _, err := officeMaze(r, officePosition{31, 39}, -1)
+	neighbours, err := officeNeighbours(r)
 	if err != nil {
 		return "", err
+	}
+	distance := search.BFSDistanceTo(officeStart, grid.Position2D[int]{X: 31, Y: 39}, neighbours)
+	if distance < 0 {
+		return "", fmt.Errorf("maze destination is unreachable")
 	}
 	return strconv.Itoa(distance), nil
 }
 
 func day13p02(r io.Reader) (string, error) {
-	_, reachable, err := officeMaze(r, officePosition{}, 50)
+	neighbours, err := officeNeighbours(r)
 	if err != nil {
 		return "", err
 	}
-	return strconv.Itoa(reachable), nil
+	return strconv.Itoa(len(search.BFSDistancesWithin(officeStart, 50, neighbours))), nil
 }

@@ -1,12 +1,12 @@
 package aoc2022
 
 import (
-	"fmt"
+	"errors"
 	"io"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 func hillDistance(r io.Reader, anyStart bool) (string, error) {
@@ -25,28 +25,19 @@ func hillDistance(r io.Reader, anyStart bool) (string, error) {
 	heights := hill.Cells()
 	start, end := hill.Index(startPosition), hill.Index(endPosition)
 	heights[start], heights[end] = 'a', 'z'
-	distances := make([]int, len(heights))
-	for i := range distances {
-		distances[i] = -1
-	}
-	distances[end] = 0
-	queue := collections.NewDeque[int](64)
-	queue.PushBack(end)
-	for queue.Size() > 0 {
-		at, _ := queue.PopFront()
-		if at == start || anyStart && heights[at] == 'a' {
-			return strconv.Itoa(distances[at]), nil
-		}
+	down := func(at int, yield func(int)) {
 		for next := range hill.Neighbours4(hill.Position(at)) {
-			index := hill.Index(next)
-			if distances[index] >= 0 || int(heights[at])-int(heights[index]) > 1 {
-				continue
+			if index := hill.Index(next); int(heights[at])-int(heights[index]) <= 1 {
+				yield(index)
 			}
-			distances[index] = distances[at] + 1
-			queue.PushBack(index)
 		}
 	}
-	return "", fmt.Errorf("hill destination is unreachable")
+	for at, distance := range search.BFSIndexed(make([]bool, len(heights)), []int{end}, down) {
+		if at == start || anyStart && heights[at] == 'a' {
+			return strconv.Itoa(distance), nil
+		}
+	}
+	return "", errors.New("hill destination is unreachable")
 }
 
 func day12p01(r io.Reader) (string, error) {

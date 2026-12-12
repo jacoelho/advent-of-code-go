@@ -4,15 +4,16 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"iter"
 	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/convert"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type pressureValve struct {
@@ -69,27 +70,17 @@ func valveScores(r io.Reader, minutes int) (map[uint64]int64, error) {
 		return nil, fmt.Errorf("%d positive-flow valves exceed the 64-bit opened-valve set", len(useful))
 	}
 
+	tunnels := func(valve int) iter.Seq[int] { return slices.Values(edges[valve]) }
 	sources := append([]int{start}, useful...)
 	distances := make([][]int, len(sources))
 	for i, source := range sources {
-		distance := make([]int, len(valves))
-		for j := range distance {
-			distance[j] = -1
-		}
-		distance[source] = 0
-		queue := collections.NewDeque[int](len(valves))
-		queue.PushBack(source)
-		for queue.Size() > 0 {
-			current, _ := queue.PopFront()
-			for _, next := range edges[current] {
-				if distance[next] < 0 {
-					distance[next] = distance[current] + 1
-					queue.PushBack(next)
-				}
-			}
-		}
+		distance := search.BFSDistances(source, tunnels)
 		for _, destination := range useful {
-			distances[i] = append(distances[i], distance[destination])
+			d, ok := distance[destination]
+			if !ok {
+				d = -1
+			}
+			distances[i] = append(distances[i], d)
 		}
 	}
 

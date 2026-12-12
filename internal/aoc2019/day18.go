@@ -128,28 +128,22 @@ func buildVaultGraph(v vault) vaultGraph {
 	}
 	graph.allKeys = v.allKeys
 
-	distance := make([]int, len(cells))
-	queue := make([]int, 0, len(cells))
+	visited := make([]bool, len(cells))
 	for source, start := range points {
-		for i := range distance {
-			distance[i] = -1
-		}
-		distance[start] = 0
-		queue = append(queue[:0], start)
-		for head := 0; head < len(queue); head++ {
-			at := queue[head]
+		neighbours := func(at int, yield func(int)) {
+			if at != start && indices[at] >= 0 {
+				return
+			}
 			for neighbour := range v.tiles.Neighbours4(v.tiles.Position(at)) {
-				next := v.tiles.Index(neighbour)
-				if cells[next] == '#' || distance[next] >= 0 {
-					continue
+				if next := v.tiles.Index(neighbour); cells[next] != '#' {
+					yield(next)
 				}
-				distance[next] = distance[at] + 1
-				if target := indices[next]; target >= 0 {
-					// Corridor interiors contain no keys or doors, so their shortest route is always valid.
-					graph.nodes[source].edges = append(graph.nodes[source].edges, vaultEdge{to: target, distance: distance[next]})
-					continue
-				}
-				queue = append(queue, next)
+			}
+		}
+		clear(visited)
+		for at, distance := range search.BFSIndexed(visited, []int{start}, neighbours) {
+			if target := indices[at]; target >= 0 && at != start {
+				graph.nodes[source].edges = append(graph.nodes[source].edges, vaultEdge{to: target, distance: distance})
 			}
 		}
 	}

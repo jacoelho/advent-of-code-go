@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 )
 
 type medicineRule struct{ from, to string }
@@ -256,27 +257,13 @@ func medicineLiteralCost(rules []medicineRule, target string) (int, error) {
 		}
 		reversed[i] = medicineRule{rule.to, rule.from}
 	}
-	type step struct {
-		molecule string
-		cost     int
+	cost := search.BFSDistanceTo(target, "e", func(molecule string) iter.Seq[string] {
+		return medicineProducts(molecule, reversed)
+	})
+	if cost < 0 {
+		return 0, fmt.Errorf("medicine molecule is unreachable from e")
 	}
-	queue := collections.NewDeque[step](16)
-	queue.PushBack(step{target, 0})
-	seen := collections.NewSet(target)
-	for queue.Size() > 0 {
-		current, _ := queue.PopFront()
-		if current.molecule == "e" {
-			return current.cost, nil
-		}
-		for next := range medicineProducts(current.molecule, reversed) {
-			if seen.Contains(next) {
-				continue
-			}
-			seen.Add(next)
-			queue.PushBack(step{next, current.cost + 1})
-		}
-	}
-	return 0, fmt.Errorf("medicine molecule is unreachable from e")
+	return cost, nil
 }
 
 func day19p02(r io.Reader) (string, error) {

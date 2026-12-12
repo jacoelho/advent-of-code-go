@@ -6,10 +6,10 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/jacoelho/advent-of-code-go/pkg/collections"
 	"github.com/jacoelho/advent-of-code-go/pkg/convert"
 	"github.com/jacoelho/advent-of-code-go/pkg/grid"
 	"github.com/jacoelho/advent-of-code-go/pkg/scanner"
+	"github.com/jacoelho/advent-of-code-go/pkg/search"
 	"github.com/jacoelho/advent-of-code-go/pkg/xmath"
 )
 
@@ -98,28 +98,22 @@ func day18p02(r io.Reader) (string, error) {
 		}
 		volume = product
 	}
-	index := func(point grid.Position3D[int64]) int64 {
-		return ((point.Z-low.Z)*height+point.Y-low.Y)*width + point.X - low.X
+	position := func(i int) grid.Position3D[int64] {
+		index := int64(i)
+		return grid.NewPosition3D(low.X+index%width, low.Y+index/width%height, low.Z+index/(width*height))
 	}
-	visited := make([]bool, volume)
-	visited[0] = true
-	queue := collections.NewDeque[grid.Position3D[int64]](1024)
-	queue.PushBack(low)
-	area := 0
-	for queue.Size() > 0 {
-		point, _ := queue.PopFront()
-		for _, next := range lavaNeighbours(point) {
-			if next.X < low.X || next.X > high.X || next.Y < low.Y || next.Y > high.Y || next.Z < low.Z || next.Z > high.Z {
-				continue
+	air := func(state int, yield func(int)) {
+		for _, p := range lavaNeighbours(position(state)) {
+			if !cubes[p] && p.X >= low.X && p.X <= high.X && p.Y >= low.Y && p.Y <= high.Y && p.Z >= low.Z && p.Z <= high.Z {
+				yield(int(((p.Z-low.Z)*height+p.Y-low.Y)*width + p.X - low.X))
 			}
+		}
+	}
+	area := 0
+	for state := range search.BFSIndexed(make([]bool, volume), []int{0}, air) {
+		for _, next := range lavaNeighbours(position(state)) {
 			if cubes[next] {
 				area++
-				continue
-			}
-			i := index(next)
-			if !visited[i] {
-				visited[i] = true
-				queue.PushBack(next)
 			}
 		}
 	}
